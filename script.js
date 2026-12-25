@@ -159,7 +159,6 @@ function speak(text) {
 function catatAbsen(siswa, status = 'HADIR', kegiatanOverride = null, allowUpdate = false, silent = false) {
   const kegiatan = kegiatanOverride || getKegiatanAktif();
 
-  // Cegah siswa non-muslim terabsen di kegiatan Shalat
   if (isKegiatanShalat(kegiatan) && isNonMuslim(siswa)) {
     if (!silent) {
       setStatus(`${siswa.nama} (Non-Muslim) tidak wajib ${kegiatan}.`);
@@ -355,7 +354,6 @@ function startScanning() {
     const ctx = overlay.getContext('2d');
     ctx.clearRect(0, 0, overlay.width, overlay.height);
 
-    // Jika tidak ada orang/wajah di depan kamera, diam saja
     if (!detection) return;
 
     const resized = faceapi.resizeResults(detection, displaySize);
@@ -379,7 +377,6 @@ function startScanning() {
           label = 'Terdeteksi ✓';
         }
       } else {
-        // Wajah terdeteksi kamera tapi tidak cocok dengan daftar siswa
         triggerUnknownFaceNotif();
       }
     } else {
@@ -434,16 +431,19 @@ async function scanFromFile(file) {
 }
 
 // =========================================
-// 6. DROPDOWN KELAS HOME & COUNTER
+// 6. HELPER DAFTAR KELAS & COUNTER
 // =========================================
-async function populateKelasHomeDropdown() {
+async function getUniqueKelasList() {
   const siswaList = await getAllSiswa();
-  const kelasSet = [...new Set(
+  return [...new Set(
     siswaList
       .map((s) => String(s.kelas || '').trim().toUpperCase())
       .filter((k) => k !== '')
   )].sort();
+}
 
+async function populateKelasHomeDropdown() {
+  const kelasSet = await getUniqueKelasList();
   const select = document.getElementById('selectKelasHome');
   const prevVal = (select.value || '').trim().toUpperCase();
   select.innerHTML = '';
@@ -460,10 +460,24 @@ async function populateKelasHomeDropdown() {
     select.appendChild(opt);
   });
 
+  select.value = (prevVal && kelasSet.includes(prevVal)) ? prevVal : kelasSet[0];
+}
+
+async function populateKelasDataDropdown() {
+  const kelasSet = await getUniqueKelasList();
+  const select = document.getElementById('selectKelasData');
+  const prevVal = (select.value || '').trim().toUpperCase();
+  select.innerHTML = '<option value="">-- Pilih Kelas --</option>';
+
+  kelasSet.forEach((k) => {
+    const opt = document.createElement('option');
+    opt.value = k;
+    opt.textContent = k;
+    select.appendChild(opt);
+  });
+
   if (prevVal && kelasSet.includes(prevVal)) {
     select.value = prevVal;
-  } else {
-    select.value = kelasSet[0];
   }
 }
 
@@ -493,13 +507,7 @@ async function updateCounters() {
 // 7. MODAL 1: TABEL GRID ABSEN MANUAL
 // =========================================
 async function populateKelasDropdown(preferKelas = null) {
-  const siswaList = await getAllSiswa();
-  const kelasSet = [...new Set(
-    siswaList
-      .map((s) => String(s.kelas || '').trim().toUpperCase())
-      .filter((k) => k !== '')
-  )].sort();
-
+  const kelasSet = await getUniqueKelasList();
   const select = document.getElementById('selectKelasGrid');
   select.innerHTML = '';
 
@@ -587,16 +595,24 @@ async function renderManualTable(kelas) {
 }
 
 // =========================================
-// 8. MODAL 2: DATA (Master, Edit & Daftar Wajah)
+// 8. MODAL 2 (POIN 6): LIHAT & EDIT DATA PER KELAS
 // =========================================
 async function renderSiswaData() {
-  const list = await getAllSiswa();
-  list.sort((a, b) => a.nama.localeCompare(b.nama));
+  const selectedKelas = (document.getElementById('selectKelasData').value || '').trim().toUpperCase();
   const container = document.getElementById('listSiswaData');
   container.innerHTML = '';
 
+  if (!selectedKelas) {
+    container.innerHTML = '<small style="color:#64748b;">Pilih kelas terlebih dahulu untuk melihat data siswa.</small>';
+    return;
+  }
+
+  const list = (await getAllSiswa())
+    .filter((s) => String(s.kelas || '').trim().toUpperCase() === selectedKelas)
+    .sort((a, b) => a.nama.localeCompare(b.nama));
+
   if (list.length === 0) {
-    container.innerHTML = '<small style="color:#64748b;">Belum ada data siswa.</small>';
+    container.innerHTML = '<small style="color:#64748b;">Tidak ada siswa di kelas ini.</small>';
     return;
   }
 
@@ -648,8 +664,9 @@ async function renderSiswaData() {
       const nisn = btn.getAttribute('data-del');
       if (confirm(`Hapus siswa NISN ${nisn}?`)) {
         await deleteSiswa(nisn);
-        await renderSiswaData();
         await populateKelasHomeDropdown();
+        await populateKelasDataDropdown();
+        await renderSiswaData();
         await rebuildFaceMatcher();
         await updateCounters();
       }
@@ -763,7 +780,7 @@ function renderRekap() {
 }
 
 // =========================================
-// 11. EXPORT EXCEL (.XLSX) 7 SHEET LENGKAP
+// 11. EXPORT EXCEL & LIHAT REKAPAN (TABEL POPUP)
 // =========================================
 const NAMA_BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -795,6 +812,113 @@ function statusToCode(status) {
   return s;
 }
 
+function getAllAbsenRecords() {
+  const allData = getAllAbsenData();
+  const allRecords = [];
+  Object.keys(allData).sort().forEach((tgl) => {
+    const arr = allData[tgl] || [];
+    arr.forEach((r) => {
+      allRecords.push({ ...r, tanggal: r.tanggal || tgl });
+    });
+  });
+  return allRecords;
+}
+
+async function renderTabelRekapanPopup() {
+  const wrap = document.getElementById('excelTableWrap');
+  const kelas = (document.getElementById('selectKelasRekapan').value || '').trim().toUpperCase();
+  const kegiatan = document.getElementById('selectKegiatanRekapan').value;
+
+  if (!kelas) {
+    wrap.innerHTML = '<small style="color:#64748b; padding:12px; display:block;">Belum ada data kelas.</small>';
+    return;
+  }
+
+  const siswaList = (await getAllSiswa())
+    .filter((s) => String(s.kelas || '').trim().toUpperCase() === kelas)
+    .sort((a, b) => a.nama.localeCompare(b.nama));
+
+  const allRecords = getAllAbsenRecords().filter(
+    (r) => String(r.kelas || '').trim().toUpperCase() === kelas && r.kegiatan === kegiatan
+  );
+
+  if (siswaList.length === 0) {
+    wrap.innerHTML = '<small style="color:#64748b; padding:12px; display:block;">Tidak ada siswa di kelas ini.</small>';
+    return;
+  }
+
+  let html = '<table class="excel-table"><thead><tr>';
+
+  if (kegiatan === 'MATEMATIKA') {
+    const mtkDates = [...new Set(allRecords.map((r) => r.tanggal))].sort();
+    const maxP = Math.max(10, mtkDates.length);
+
+    html += '<th>NO</th><th>NISN</th><th class="col-nama-left">NAMA</th>';
+    for (let i = 1; i <= maxP; i++) html += `<th>P${i}</th>`;
+    html += '</tr></thead><tbody>';
+
+    siswaList.forEach((s, idx) => {
+      html += `<tr><td>${idx + 1}</td><td>${s.nisn}</td><td class="col-nama-left">${s.nama}</td>`;
+      for (let i = 0; i < maxP; i++) {
+        const tgl = mtkDates[i];
+        const rec = tgl ? allRecords.find((r) => r.nisn === s.nisn && r.tanggal === tgl) : null;
+        html += `<td>${rec ? `${statusToCode(rec.status)} ${formatDateDMY(tgl)}` : ''}</td>`;
+      }
+      html += '</tr>';
+    });
+  } else {
+    const isShalat = isKegiatanShalat(kegiatan);
+    const bulanSet = new Set(allRecords.map((r) => getNamaBulanFromDate(r.tanggal)).filter(Boolean));
+    const bulanList = bulanSet.size > 0
+      ? NAMA_BULAN.filter((b) => bulanSet.has(b))
+      : [NAMA_BULAN[new Date().getMonth()]];
+
+    html += '<th>NO</th><th>NISN</th><th class="col-nama-left">NAMA</th><th>BULAN</th>';
+    for (let d = 1; d <= 31; d++) html += `<th>${d}</th>`;
+    html += isShalat
+      ? '<th>L/P</th><th>H</th><th>S</th><th>I</th><th>A</th><th>HAID</th><th>TS</th>'
+      : '<th>L/P</th><th>H</th><th>S</th><th>I</th><th>A</th><th>T</th>';
+    html += '</tr></thead><tbody>';
+
+    let no = 1;
+    bulanList.forEach((bulan) => {
+      siswaList.forEach((s) => {
+        let h = 0, sk = 0, iz = 0, a = 0, t = 0, haid = 0, ts = 0;
+        let daysHtml = '';
+
+        for (let d = 1; d <= 31; d++) {
+          const dayStr = String(d).padStart(2, '0');
+          const rec = allRecords.find(
+            (r) => r.nisn === s.nisn && getNamaBulanFromDate(r.tanggal) === bulan && String(r.tanggal).endsWith(`-${dayStr}`)
+          );
+          if (rec) {
+            const st = String(rec.status).toUpperCase();
+            if (st === 'HADIR') h++;
+            else if (st === 'SAKIT') sk++;
+            else if (st === 'IZIN') iz++;
+            else if (st === 'ALPA') a++;
+            else if (st === 'TERLAMBAT') t++;
+            else if (st === 'HAID') haid++;
+            else if (st === 'TIDAK SHALAT') ts++;
+            daysHtml += `<td>${statusToCode(st)}</td>`;
+          } else {
+            daysHtml += '<td></td>';
+          }
+        }
+
+        html += `<tr><td>${no++}</td><td>${s.nisn}</td><td class="col-nama-left">${s.nama}</td><td>${bulan}</td>${daysHtml}`;
+        html += isShalat
+          ? `<td>${s.jk || ''}</td><td>${h}</td><td>${sk}</td><td>${iz}</td><td>${a}</td><td>${haid}</td><td>${ts}</td>`
+          : `<td>${s.jk || ''}</td><td>${h}</td><td>${sk}</td><td>${iz}</td><td>${a}</td><td>${t}</td>`;
+        html += '</tr>';
+      });
+    });
+  }
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
 async function downloadExcelRekap() {
   if (typeof XLSX === 'undefined') {
     alert('Library Excel (SheetJS) belum selesai dimuat. Pastikan ada koneksi internet saat membuka halaman.');
@@ -806,14 +930,7 @@ async function downloadExcelRekap() {
     return cmpKelas !== 0 ? cmpKelas : a.nama.localeCompare(b.nama);
   });
 
-  const allData = getAllAbsenData();
-  const allRecords = [];
-  Object.keys(allData).sort().forEach((tgl) => {
-    const arr = allData[tgl] || [];
-    arr.forEach((r) => {
-      allRecords.push({ ...r, tanggal: r.tanggal || tgl });
-    });
-  });
+  const allRecords = getAllAbsenRecords();
 
   if (siswaList.length === 0 && allRecords.length === 0) {
     alert('Belum ada data siswa maupun absen untuk diekspor.');
@@ -833,15 +950,8 @@ async function downloadExcelRekap() {
   const hasilRows = [['TANGGAL', 'WAKTU SCAN', 'NISN', 'NAMA', 'KELAS', 'KEGIATAN', 'STATUS', 'BULAN', 'JAM']];
   allRecords.forEach((r) => {
     hasilRows.push([
-      r.tanggal,
-      r.jam,
-      r.nisn,
-      r.nama,
-      r.kelas,
-      r.kegiatan,
-      r.status,
-      getNamaBulanFromDate(r.tanggal),
-      r.jam
+      r.tanggal, r.jam, r.nisn, r.nama, r.kelas, r.kegiatan, r.status,
+      getNamaBulanFromDate(r.tanggal), r.jam
     ]);
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hasilRows), 'HASIL ABSEN');
@@ -859,50 +969,34 @@ async function downloadExcelRekap() {
     const row = [idx + 1, s.nisn, s.nama, s.kelas || ''];
     for (let i = 0; i < maxP; i++) {
       const tgl = mtkDates[i];
-      if (!tgl) {
-        row.push('');
-        continue;
-      }
+      if (!tgl) { row.push(''); continue; }
       const rec = allRecords.find((r) => r.kegiatan === 'MATEMATIKA' && r.nisn === s.nisn && r.tanggal === tgl);
-      if (rec) {
-        row.push(`${statusToCode(rec.status)} ${formatDateDMY(tgl)}`);
-      } else {
-        row.push('');
-      }
+      row.push(rec ? `${statusToCode(rec.status)} ${formatDateDMY(tgl)}` : '');
     }
     mtkRows.push(row);
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(mtkRows), 'REKAP MTK');
 
-  // Helper untuk REKAP BULANAN (Shalat & Piket)
   function buildMonthlySheet(kegiatanName, isPiket = false) {
     const bulanSet = new Set();
-    allRecords
-      .filter((r) => r.kegiatan === kegiatanName)
-      .forEach((r) => {
-        const b = getNamaBulanFromDate(r.tanggal);
-        if (b) bulanSet.add(b);
-      });
+    allRecords.filter((r) => r.kegiatan === kegiatanName).forEach((r) => {
+      const b = getNamaBulanFromDate(r.tanggal);
+      if (b) bulanSet.add(b);
+    });
     const bulanList = bulanSet.size > 0
       ? NAMA_BULAN.filter((b) => bulanSet.has(b))
       : [NAMA_BULAN[new Date().getMonth()]];
 
     const header = ['NO', 'NISN', 'NAMA', 'KELAS', 'BULAN'];
     for (let d = 1; d <= 31; d++) header.push(d);
-    if (isPiket) {
-      header.push('L/P', 'H', 'S', 'I', 'A', 'Hari Aktif Sekolah', 'TERLAMBAT');
-    } else {
-      header.push('L/P', 'H', 'S', 'I', 'A', 'HAID', 'TS');
-    }
+    if (isPiket) header.push('L/P', 'H', 'S', 'I', 'A', 'Hari Aktif Sekolah', 'TERLAMBAT');
+    else header.push('L/P', 'H', 'S', 'I', 'A', 'HAID', 'TS');
 
     const rows = [header];
     let no = 1;
-
     bulanList.forEach((bulan) => {
       const activeDaysInMonth = new Set(
-        allRecords
-          .filter((r) => r.kegiatan === kegiatanName && getNamaBulanFromDate(r.tanggal) === bulan)
-          .map((r) => r.tanggal)
+        allRecords.filter((r) => r.kegiatan === kegiatanName && getNamaBulanFromDate(r.tanggal) === bulan).map((r) => r.tanggal)
       ).size;
 
       siswaList.forEach((s) => {
@@ -912,11 +1006,7 @@ async function downloadExcelRekap() {
         for (let d = 1; d <= 31; d++) {
           const dayStr = String(d).padStart(2, '0');
           const rec = allRecords.find(
-            (r) =>
-              r.kegiatan === kegiatanName &&
-              r.nisn === s.nisn &&
-              getNamaBulanFromDate(r.tanggal) === bulan &&
-              String(r.tanggal).endsWith(`-${dayStr}`)
+            (r) => r.kegiatan === kegiatanName && r.nisn === s.nisn && getNamaBulanFromDate(r.tanggal) === bulan && String(r.tanggal).endsWith(`-${dayStr}`)
           );
           if (rec) {
             const st = String(rec.status).toUpperCase();
@@ -932,12 +1022,8 @@ async function downloadExcelRekap() {
             row.push('');
           }
         }
-
-        if (isPiket) {
-          row.push(s.jk || '', h, sk, iz, a, activeDaysInMonth, t);
-        } else {
-          row.push(s.jk || '', h, sk, iz, a, haid, ts);
-        }
+        if (isPiket) row.push(s.jk || '', h, sk, iz, a, activeDaysInMonth, t);
+        else row.push(s.jk || '', h, sk, iz, a, haid, ts);
         rows.push(row);
       });
     });
@@ -945,13 +1031,8 @@ async function downloadExcelRekap() {
     return XLSX.utils.aoa_to_sheet(rows);
   }
 
-  // --- SHEET 4: REKAP SHALAT DZUHUR ---
   XLSX.utils.book_append_sheet(wb, buildMonthlySheet('SHALAT DZUHUR', false), 'REKAP SHALAT DZUHUR');
-
-  // --- SHEET 5: REKAP SHALAT ASHAR ---
   XLSX.utils.book_append_sheet(wb, buildMonthlySheet('SHALAT ASHAR', false), 'REKAP SHALAT ASHAR');
-
-  // --- SHEET 6: REKAP PIKET HARIAN ---
   XLSX.utils.book_append_sheet(wb, buildMonthlySheet('PIKET HARIAN', true), 'REKAP PIKET HARIAN');
 
   // --- SHEET 7: TOTAL ---
@@ -1031,12 +1112,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btnInfo').addEventListener('click', () => {
-    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Pilih Kegiatan & Kelas di halaman awal.\n• Tombol DATA: Import CSV, Bulk Foto, Edit L/P & Agama, Download Excel 7 Sheet, Backup/Restore Wajah (.json) & Hapus Cache.\n• Tombol INPUT MANUAL: Tabel Grid (non-muslim otomatis abu-abu khusus Shalat).\n• Tombol Rekap: Bisa Edit status absen.');
+    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Pilih Kegiatan & Kelas di halaman awal.\n• Tombol DATA: Import CSV, Bulk Foto, Lihat Rekapan, Download Excel 7 Sheet, Backup/Restore Wajah (.json), Hapus Cache & Edit Data per kelas.\n• Tombol INPUT MANUAL: Tabel Grid (non-muslim otomatis abu-abu khusus Shalat).\n• Tombol Rekap: Bisa Edit status absen.');
   });
 
   document.getElementById('btnClearCache').addEventListener('click', clearAppCacheAndReload);
 
-  // Buka Modal INPUT MANUAL (mengikuti kegiatan & kelas dari halaman awal)
+  // Buka Modal INPUT MANUAL
   document.getElementById('btnOpenManual').addEventListener('click', async () => {
     document.getElementById('selectKegiatanGrid').value = getKegiatanAktif();
     const kelasHome = getKelasHomeAktif();
@@ -1078,12 +1159,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     alert(`Berhasil menyimpan ${count} data absen untuk ${kegiatan}!`);
   });
 
-  // Buka Modal DATA, Belum & Rekap
+  // Buka Modal DATA
   document.getElementById('btnData').addEventListener('click', async () => {
+    await populateKelasDataDropdown();
     await renderSiswaData();
     document.getElementById('modalData').classList.remove('hidden');
   });
 
+  document.getElementById('selectKelasData').addEventListener('change', renderSiswaData);
+
+  // Buka Modal Lihat Rekapan (Tabel ala Excel)
+  document.getElementById('btnLihatRekapan').addEventListener('click', async () => {
+    const kelasSet = await getUniqueKelasList();
+    const selKelas = document.getElementById('selectKelasRekapan');
+    selKelas.innerHTML = '';
+    if (kelasSet.length === 0) {
+      selKelas.innerHTML = '<option value="">(Kosong)</option>';
+    } else {
+      kelasSet.forEach((k) => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = k;
+        selKelas.appendChild(opt);
+      });
+      const kelasHome = getKelasHomeAktif();
+      selKelas.value = (kelasHome && kelasSet.includes(kelasHome)) ? kelasHome : kelasSet[0];
+    }
+    document.getElementById('selectKegiatanRekapan').value = getKegiatanAktif();
+    await renderTabelRekapanPopup();
+    document.getElementById('modalLihatRekapan').classList.remove('hidden');
+  });
+
+  document.getElementById('selectKelasRekapan').addEventListener('change', renderTabelRekapanPopup);
+  document.getElementById('selectKegiatanRekapan').addEventListener('change', renderTabelRekapanPopup);
+
+  // Buka Modal Belum & Rekap
   document.getElementById('btnBelum').addEventListener('click', async () => {
     await renderBelum();
     document.getElementById('modalBelum').classList.remove('hidden');
@@ -1116,8 +1226,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     await saveSiswa(siswa);
     document.getElementById('modalEditSiswa').classList.add('hidden');
-    await renderSiswaData();
     await populateKelasHomeDropdown();
+    await populateKelasDataDropdown();
+    await renderSiswaData();
     await updateCounters();
     alert(`Data ${siswa.nama} berhasil diperbarui!`);
   });
@@ -1138,7 +1249,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setStatus(`Status ${list[idx].nama} diubah menjadi ${newStatus}.`);
   });
 
-  // Tambah siswa manual di menu DATA
+  // Tambah siswa manual (Poin 5)
   document.getElementById('formAddSiswa').addEventListener('submit', async (e) => {
     e.preventDefault();
     const nisn = document.getElementById('inputNisn').value.trim();
@@ -1148,12 +1259,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     await saveSiswa({ nisn, nama, kelas, jk: '', agama: '', descriptor: null });
     e.target.reset();
-    await renderSiswaData();
     await populateKelasHomeDropdown();
+    await populateKelasDataDropdown();
+    document.getElementById('selectKelasData').value = kelas;
+    await renderSiswaData();
     await updateCounters();
+    alert(`Siswa ${nama} (${kelas}) berhasil ditambahkan!`);
   });
 
-  // Import CSV Fleksibel (3 kolom: NISN,NAMA,KELAS atau 5 kolom: NISN,NAMA,KELAS,L/P,AGAMA)
+  // Import CSV Fleksibel
   document.getElementById('csvInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -1164,7 +1278,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     existingList.forEach((s) => { existingMap[s.nisn] = s; });
 
     let count = 0;
-
     for (let i = 0; i < lines.length; i++) {
       const cols = lines[i].split(/[;,]/).map((c) => c.trim().replace(/^"|"$/g, ''));
       if (cols.length < 2) continue;
@@ -1178,9 +1291,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const old = existingMap[nisn];
       await saveSiswa({
-        nisn,
-        nama,
-        kelas,
+        nisn, nama, kelas,
         jk: jk || (old ? old.jk || '' : ''),
         agama: agama || (old ? old.agama || '' : ''),
         descriptor: old ? old.descriptor : null
@@ -1188,14 +1299,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       count++;
     }
 
-    await renderSiswaData();
     await populateKelasHomeDropdown();
+    await populateKelasDataDropdown();
+    await renderSiswaData();
     await updateCounters();
     alert(`Berhasil mengimport ${count} data siswa.`);
     e.target.value = '';
   });
 
-  // Daftar wajah satu-satu per siswa
+  // Daftar wajah satu-satu
   document.getElementById('facePhotoInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file || !targetNisnForPhoto) return;
@@ -1233,7 +1345,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Import Banyak Foto Wajah Sekaligus (nama file = NISN)
+  // Import Banyak Foto Wajah Sekaligus
   document.getElementById('bulkFaceInput').addEventListener('change', async (e) => {
     const files = Array.from(e.target.files);
     if (files.length === 0) return;
@@ -1246,9 +1358,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const statusEl = document.getElementById('bulkStatus');
     const allSiswa = await getAllSiswa();
-    let berhasil = 0;
-    let gagal = 0;
-    let tidakCocok = 0;
+    let berhasil = 0, gagal = 0, tidakCocok = 0;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -1256,10 +1366,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       statusEl.textContent = `Memproses ${i + 1} / ${files.length}: ${file.name}...`;
 
       const siswa = allSiswa.find((s) => s.nisn === nisnFile);
-      if (!siswa) {
-        tidakCocok++;
-        continue;
-      }
+      if (!siswa) { tidakCocok++; continue; }
 
       try {
         const img = await faceapi.bufferToImage(file);
@@ -1268,10 +1375,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           .withFaceLandmarks()
           .withFaceDescriptor();
 
-        if (!detection) {
-          gagal++;
-          continue;
-        }
+        if (!detection) { gagal++; continue; }
 
         siswa.descriptor = Array.from(detection.descriptor);
         await saveSiswa(siswa);
@@ -1288,7 +1392,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.target.value = '';
   });
 
-  // Download Excel 7 Sheet (.xlsx)
+  // Download Excel
   document.getElementById('btnExportExcel').addEventListener('click', downloadExcelRekap);
   document.getElementById('btnExportExcel2').addEventListener('click', downloadExcelRekap);
 
@@ -1321,12 +1425,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       const text = await file.text();
       const list = JSON.parse(text);
       for (const s of list) {
-        if (s.nisn && s.nama) {
-          await saveSiswa(s);
-        }
+        if (s.nisn && s.nama) await saveSiswa(s);
       }
-      await renderSiswaData();
       await populateKelasHomeDropdown();
+      await populateKelasDataDropdown();
+      await renderSiswaData();
       await rebuildFaceMatcher();
       await updateCounters();
       alert(`Berhasil restore ${list.length} data siswa & wajah.`);
