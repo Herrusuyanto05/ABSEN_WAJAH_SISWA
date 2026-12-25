@@ -288,8 +288,15 @@ async function kirimKeSheets(isAuto = false) {
   }
   setStatus(isAuto ? 'Auto-kirim: mengirim hasil absen ke Sheets...' : 'Mengirim hasil absen ke Sheets...');
 
+  // Urutkan otomatis berdasarkan waktu/jam asli (dari awal ke akhir)
+  const sortedList = [...list].sort((a, b) => {
+    const waktuA = `${a.tanggal || ''} ${String(a.jam || '').replace(/\./g, ':')}`;
+    const waktuB = `${b.tanggal || ''} ${String(b.jam || '').replace(/\./g, ':')}`;
+    return waktuA.localeCompare(waktuB);
+  });
+
   const perKegiatan = {};
-  list.forEach((a) => {
+  sortedList.forEach((a) => {
     const keg = a.kegiatan || 'PIKET HARIAN';
     if (!perKegiatan[keg]) perKegiatan[keg] = [];
     perKegiatan[keg].push({
@@ -1282,7 +1289,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btnInfo').addEventListener('click', () => {
-    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Pilih Kegiatan & Kelas di halaman awal.\n• Tombol KIRIM: Kirim hasil absen hari ini ke Google Sheets (HASIL ABSEN) dengan jam asli scan. Otomatis kirim 10 menit setelah Stop Scanning.\n• Tombol DATA: Import CSV, Bulk Foto, Lihat Rekapan, Download Excel 7 Sheet, Backup/Restore Wajah (.json), Hapus Cache & Edit Data per kelas.\n• Tombol INPUT MANUAL: Tabel Grid (hanya mengisi yang belum absen; siswa sudah absen & non-muslim terkunci).\n• Tombol Rekap: Pilih kelas/cari nama lalu klik Edit untuk mengubah status & jam siswa.');
+    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Pilih Kegiatan & Kelas di halaman awal.\n• Tombol KIRIM: Kirim hasil absen hari ini ke Google Sheets (HASIL ABSEN) dengan jam asli scan dan urut dari awal ke akhir. Otomatis kirim 10 menit setelah Stop Scanning.\n• Tombol DATA: Import CSV, Bulk Foto, Lihat Rekapan, Download Excel 7 Sheet, Backup/Restore Wajah (.json), Hapus Cache & Edit Data per kelas.\n• Tombol INPUT MANUAL: Tabel Grid (hanya mengisi yang belum absen; siswa sudah absen & non-muslim terkunci).\n• Tombol Rekap: Pilih kelas/cari nama lalu klik Edit untuk mengubah status & jam siswa.');
   });
 
   document.getElementById('btnClearCache').addEventListener('click', clearAppCacheAndReload);
