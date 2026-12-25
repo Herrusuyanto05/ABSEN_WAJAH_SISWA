@@ -84,7 +84,7 @@ function getKegiatanAktif() {
 }
 
 function getKelasHomeAktif() {
-  return document.getElementById('selectKelasHome').value || 'SEMUA';
+  return (document.getElementById('selectKelasHome').value || '').trim().toUpperCase();
 }
 
 function isKegiatanShalat(kegiatan) {
@@ -438,11 +438,21 @@ async function scanFromFile(file) {
 // =========================================
 async function populateKelasHomeDropdown() {
   const siswaList = await getAllSiswa();
-  const kelasSet = [...new Set(siswaList.map((s) => s.kelas || 'TANPA KELAS'))].sort();
-  const select = document.getElementById('selectKelasHome');
-  const prevVal = select.value;
+  const kelasSet = [...new Set(
+    siswaList
+      .map((s) => String(s.kelas || '').trim().toUpperCase())
+      .filter((k) => k !== '')
+  )].sort();
 
-  select.innerHTML = '<option value="SEMUA">SEMUA</option>';
+  const select = document.getElementById('selectKelasHome');
+  const prevVal = (select.value || '').trim().toUpperCase();
+  select.innerHTML = '';
+
+  if (kelasSet.length === 0) {
+    select.innerHTML = '<option value="">(Kosong)</option>';
+    return;
+  }
+
   kelasSet.forEach((k) => {
     const opt = document.createElement('option');
     opt.value = k;
@@ -450,8 +460,10 @@ async function populateKelasHomeDropdown() {
     select.appendChild(opt);
   });
 
-  if (prevVal && (prevVal === 'SEMUA' || kelasSet.includes(prevVal))) {
+  if (prevVal && kelasSet.includes(prevVal)) {
     select.value = prevVal;
+  } else {
+    select.value = kelasSet[0];
   }
 }
 
@@ -465,7 +477,8 @@ async function updateCounters() {
   const nisnSudah = new Set(absenList.filter((a) => a.kegiatan === kegiatan).map((a) => a.nisn));
 
   const filteredSiswa = siswaList.filter((s) => {
-    if (kelasHome !== 'SEMUA' && (s.kelas || 'TANPA KELAS') !== kelasHome) return false;
+    const kelasSiswa = String(s.kelas || '').trim().toUpperCase();
+    if (kelasHome && kelasSiswa !== kelasHome) return false;
     if (isShalat && isNonMuslim(s)) return false;
     return true;
   });
@@ -481,7 +494,12 @@ async function updateCounters() {
 // =========================================
 async function populateKelasDropdown(preferKelas = null) {
   const siswaList = await getAllSiswa();
-  const kelasSet = [...new Set(siswaList.map((s) => s.kelas || 'TANPA KELAS'))].sort();
+  const kelasSet = [...new Set(
+    siswaList
+      .map((s) => String(s.kelas || '').trim().toUpperCase())
+      .filter((k) => k !== '')
+  )].sort();
+
   const select = document.getElementById('selectKelasGrid');
   select.innerHTML = '';
 
@@ -513,7 +531,7 @@ async function renderManualTable(kelas) {
   const isShalat = isKegiatanShalat(kegiatan);
 
   const siswaList = (await getAllSiswa())
-    .filter((s) => (s.kelas || 'TANPA KELAS') === kelas)
+    .filter((s) => String(s.kelas || '').trim().toUpperCase() === kelas)
     .sort((a, b) => a.nama.localeCompare(b.nama));
 
   const absenList = getAbsenHariIni().filter((a) => a.kegiatan === kegiatan);
@@ -651,13 +669,14 @@ async function renderBelum() {
   const nisnSudah = new Set(absenList.filter((a) => a.kegiatan === kegiatan).map((a) => a.nisn));
 
   const belumList = siswaList.filter((s) => {
-    if (kelasHome !== 'SEMUA' && (s.kelas || 'TANPA KELAS') !== kelasHome) return false;
+    const kelasSiswa = String(s.kelas || '').trim().toUpperCase();
+    if (kelasHome && kelasSiswa !== kelasHome) return false;
     if (isShalat && isNonMuslim(s)) return false;
     return !nisnSudah.has(s.nisn);
   });
 
   const container = document.getElementById('listBelum');
-  container.innerHTML = `<div style="font-size:0.8rem; font-weight:700; color:#14532d; margin-bottom:6px;">Kegiatan: ${kegiatan} | Kelas: ${kelasHome}</div>`;
+  container.innerHTML = `<div style="font-size:0.8rem; font-weight:700; color:#14532d; margin-bottom:6px;">Kegiatan: ${kegiatan} | Kelas: ${kelasHome || '(Kosong)'}</div>`;
 
   if (belumList.length === 0) {
     container.innerHTML += '<small style="color:#16a34a;">Semua siswa sudah absen (atau belum ada data master).</small>';
@@ -1021,7 +1040,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btnOpenManual').addEventListener('click', async () => {
     document.getElementById('selectKegiatanGrid').value = getKegiatanAktif();
     const kelasHome = getKelasHomeAktif();
-    await populateKelasDropdown(kelasHome !== 'SEMUA' ? kelasHome : null);
+    await populateKelasDropdown(kelasHome || null);
     document.getElementById('modalManual').classList.remove('hidden');
   });
 
