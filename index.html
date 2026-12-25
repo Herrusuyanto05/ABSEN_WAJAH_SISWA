@@ -34,7 +34,7 @@
 
     <!-- Kotak Scanner Wajah -->
     <div class="scanner-box">
-      <button id="btnInfo" class="info-icon" title="Info">i</button>
+      <button id="btnInfo" class="info-icon" title="Info & Update">i</button>
 
       <div id="cameraPlaceholder" class="camera-placeholder">
         <div class="face-icon">🧑</div>
@@ -111,7 +111,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: DATA (Master, Bulk Foto, Daftar Wajah, Download Rekap, Backup) -->
+  <!-- MODAL 2: DATA (Master, Bulk Foto, Daftar Wajah, Download Rekap, Backup, Hapus Cache) -->
   <div id="modalData" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -146,7 +146,15 @@
         </div>
 
         <div class="section-box">
-          <label class="label-sm">4. Tambah Siswa Manual & Daftar Wajah (Satu-Satu)</label>
+          <label class="label-sm">4. Update Aplikasi (Hapus Cache)</label>
+          <small style="display:block; color:#475569; margin-bottom:6px; font-size:0.74rem;">
+            Klik jika tampilan belum berubah. <b>Aman:</b> data siswa & wajah tidak akan terhapus.
+          </small>
+          <button id="btnClearCache" class="btn-sm btn-red" style="width:100%;">↻ Hapus Cache & Muat Ulang</button>
+        </div>
+
+        <div class="section-box">
+          <label class="label-sm">5. Tambah Siswa Manual & Daftar Wajah (Satu-Satu)</label>
           <form id="formAddSiswa" class="form-inline">
             <input type="text" id="inputNisn" placeholder="NISN" required />
             <input type="text" id="inputNama" placeholder="Nama" required />
