@@ -82,6 +82,32 @@ function getKegiatanAktif() {
   return document.getElementById('selectKegiatan').value;
 }
 
+function getStatusListForKegiatan(kegiatan) {
+  const list = ['HADIR', 'SAKIT', 'IZIN', 'ALPA'];
+  if (kegiatan === 'PIKET HARIAN') {
+    list.push('TERLAMBAT');
+  }
+  if (kegiatan === 'SHALAT DZUHUR' || kegiatan === 'SHALAT ASHAR') {
+    list.push('HAID');
+  }
+  return list;
+}
+
+function populateStatusDropdown() {
+  const kegiatan = getKegiatanAktif();
+  document.getElementById('labelKegiatanGrid').textContent = kegiatan;
+  const select = document.getElementById('selectStatusGrid');
+  const statuses = getStatusListForKegiatan(kegiatan);
+  select.innerHTML = '';
+
+  statuses.forEach((st) => {
+    const opt = document.createElement('option');
+    opt.value = st;
+    opt.textContent = st;
+    select.appendChild(opt);
+  });
+}
+
 function getAbsenHariIni() {
   const raw = localStorage.getItem(STORAGE_ABSEN_KEY);
   const all = raw ? JSON.parse(raw) : {};
@@ -96,8 +122,7 @@ function saveAbsenHariIni(list) {
 }
 
 function setStatus(text) {
-  const el = document.getElementById('statusBar');
-  el.textContent = text;
+  document.getElementById('statusBar').textContent = text;
 }
 
 function speak(text) {
@@ -109,16 +134,16 @@ function speak(text) {
   window.speechSynthesis.speak(utter);
 }
 
-function catatAbsen(siswa, silent = false) {
+function catatAbsen(siswa, status = 'HADIR', silent = false) {
   const kegiatan = getKegiatanAktif();
   const list = getAbsenHariIni();
   const now = new Date();
   const jam = now.toLocaleTimeString('id-ID', { hour12: false });
 
-  const sudahAda = list.find((item) => item.nisn === siswa.nisn && item.kegiatan === kegiatan);
-  if (sudahAda) {
+  const idxAda = list.findIndex((item) => item.nisn === siswa.nisn && item.kegiatan === kegiatan);
+  if (idxAda !== -1) {
     if (!silent) {
-      setStatus(`${siswa.nama} sudah absen ${kegiatan} (${sudahAda.jam})`);
+      setStatus(`${siswa.nama} sudah tercatat ${list[idxAda].status} (${list[idxAda].jam})`);
       speak(`${siswa.nama}, sudah absen.`);
     }
     return false;
@@ -131,7 +156,7 @@ function catatAbsen(siswa, silent = false) {
     nama: siswa.nama,
     kelas: siswa.kelas,
     kegiatan,
-    status: 'HADIR'
+    status
   };
 
   list.unshift(record);
@@ -139,8 +164,8 @@ function catatAbsen(siswa, silent = false) {
   updateCounters();
 
   if (!silent) {
-    setStatus(`HADIR: ${siswa.nama} (${siswa.kelas}) - ${kegiatan}`);
-    speak(`Terima kasih ${siswa.nama}, hadir.`);
+    setStatus(`${status}: ${siswa.nama} (${siswa.kelas}) - ${kegiatan}`);
+    speak(`Terima kasih ${siswa.nama}, ${status.toLowerCase()}.`);
   }
   return true;
 }
@@ -296,7 +321,7 @@ function startScanning() {
             const siswa = list.find((s) => s.nisn === nisn);
             if (siswa) {
               label = siswa.nama;
-              catatAbsen(siswa);
+              catatAbsen(siswa, 'HADIR');
             }
           } else {
             label = 'Terdeteksi ✓';
@@ -341,7 +366,7 @@ async function scanFromFile(file) {
     const list = await getAllSiswa();
     const siswa = list.find((s) => s.nisn === bestMatch.label);
     if (siswa) {
-      catatAbsen(siswa);
+      catatAbsen(siswa, 'HADIR');
     }
   } catch (err) {
     alert('Gagal memproses gambar: ' + err.message);
@@ -398,19 +423,20 @@ async function renderGridKelas(kelas) {
   const kegiatan = getKegiatanAktif();
   const absenList = getAbsenHariIni().filter((a) => a.kegiatan === kegiatan);
   const mapSudah = {};
-  absenList.forEach((a) => { mapSudah[a.nisn] = a.jam; });
+  absenList.forEach((a) => { mapSudah[a.nisn] = a; });
 
   for (const s of siswaList) {
-    const jamHadir = mapSudah[s.nisn];
-    const isHadir = Boolean(jamHadir);
+    const rec = mapSudah[s.nisn];
+    const isDone = Boolean(rec);
+    const statusClass = isDone ? `status-${rec.status.toLowerCase()}` : '';
 
     const card = document.createElement('label');
-    card.className = `grid-card ${isHadir ? 'hadir' : ''}`;
+    card.className = `grid-card ${statusClass}`;
     card.innerHTML = `
-      <input type="checkbox" class="grid-check" value="${s.nisn}" ${isHadir ? 'checked disabled' : ''} />
+      <input type="checkbox" class="grid-check" value="${s.nisn}" ${isDone ? 'checked disabled' : ''} />
       <div class="grid-info">
         <strong title="${s.nama}">${s.nama}</strong>
-        <small>${isHadir ? `HADIR (${jamHadir})` : s.nisn}</small>
+        <small>${isDone ? `${rec.status} (${rec.jam})` : s.nisn}</small>
       </div>
     `;
     area.appendChild(card);
@@ -503,7 +529,7 @@ async function renderBelum() {
       const nisn = btn.getAttribute('data-hadir-belum');
       const siswa = siswaList.find((x) => x.nisn === nisn);
       if (siswa) {
-        catatAbsen(siswa);
+        catatAbsen(siswa, 'HADIR');
         renderBelum();
       }
     });
@@ -527,7 +553,7 @@ function renderRekap() {
     item.innerHTML = `
       <div>
         <strong>${a.nama}</strong>
-        <small>${a.kelas} • ${a.kegiatan}</small>
+        <small>${a.kelas} • ${a.kegiatan} • <b>${a.status}</b></small>
       </div>
       <span style="font-size:0.8rem; font-weight:700; color:#16a34a;">${a.jam}</span>
     `;
@@ -555,7 +581,31 @@ function downloadCsvRekap() {
 }
 
 // =========================================
-// 7. INISIALISASI & EVENT LISTENERS
+// 7. HAPUS CACHE & MUAT ULANG (DATA AMAN)
+// =========================================
+async function clearAppCacheAndReload() {
+  if (!confirm('Hapus cache tampilan dan muat ulang aplikasi versi terbaru?\n\nData siswa, foto wajah, dan rekap absen TIDAK akan terhapus.')) {
+    return;
+  }
+
+  try {
+    if ('caches' in window) {
+      const names = await caches.keys();
+      await Promise.all(names.map((name) => caches.delete(name)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((reg) => reg.unregister()));
+    }
+    const baseUrl = window.location.href.split('?')[0];
+    window.location.replace(`${baseUrl}?update=${Date.now()}`);
+  } catch (err) {
+    window.location.reload(true);
+  }
+}
+
+// =========================================
+// 8. INISIALISASI & EVENT LISTENERS
 // =========================================
 document.addEventListener('DOMContentLoaded', async () => {
   db = await openDB();
@@ -580,11 +630,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btnInfo').addEventListener('click', () => {
-    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Tombol DATA: Import CSV, import banyak foto sekaligus, tambah siswa, daftar wajah satu-satu, download rekap & backup JSON.\n• Tombol INPUT MANUAL: Absen manual per kelas dalam bentuk Tabel Grid.\n• Klik Start Scanning untuk absen wajah.');
+    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Tombol DATA: Import CSV, import banyak foto sekaligus, tambah siswa, daftar wajah satu-satu, download rekap, backup JSON & Hapus Cache.\n• Tombol INPUT MANUAL: Absen manual per kelas dalam bentuk Tabel Grid (HADIR, SAKIT, IZIN, ALPA, TERLAMBAT khusus Piket Harian, HAID khusus Shalat).\n• Klik Start Scanning untuk absen wajah.');
   });
+
+  // Tombol Hapus Cache di menu DATA
+  document.getElementById('btnClearCache').addEventListener('click', clearAppCacheAndReload);
 
   // Buka Modal INPUT MANUAL (Grid Kelas)
   document.getElementById('btnOpenManual').addEventListener('click', async () => {
+    populateStatusDropdown();
     await populateKelasDropdown();
     document.getElementById('modalManual').classList.remove('hidden');
   });
@@ -602,15 +656,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btnSaveGrid').addEventListener('click', async () => {
     const checked = Array.from(document.querySelectorAll('#gridKelasArea .grid-check:checked:not(:disabled)'));
     if (checked.length === 0) {
-      alert('Pilih minimal satu siswa yang belum hadir.');
+      alert('Pilih minimal satu siswa yang belum absen.');
       return;
     }
 
+    const statusDipilih = document.getElementById('selectStatusGrid').value;
     const allSiswa = await getAllSiswa();
     let count = 0;
+
     for (const cb of checked) {
       const siswa = allSiswa.find((s) => s.nisn === cb.value);
-      if (siswa && catatAbsen(siswa, true)) {
+      if (siswa && catatAbsen(siswa, statusDipilih, true)) {
         count++;
       }
     }
@@ -618,8 +674,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const kelas = document.getElementById('selectKelasGrid').value;
     await renderGridKelas(kelas);
     await updateCounters();
-    setStatus(`Input manual selesai: ${count} siswa ditandai HADIR.`);
-    alert(`${count} siswa berhasil ditandai HADIR!`);
+    setStatus(`Input manual selesai: ${count} siswa ditandai ${statusDipilih}.`);
+    alert(`${count} siswa berhasil ditandai ${statusDipilih}!`);
   });
 
   // Buka Modal DATA
