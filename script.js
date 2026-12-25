@@ -245,6 +245,17 @@ function speak(text) {
 function catatAbsen(siswa, status = 'HADIR', kegiatanOverride = null, allowUpdate = false, silent = false) {
   const kegiatan = kegiatanOverride || getKegiatanAktif();
 
+  // FILTER KELAS: Jika memilih 1 kelas tertentu (bukan "Semua Kelas") dan siswa dari kelas lain -> TOLAK
+  const kelasHome = getKelasHomeAktif();
+  const kelasSiswa = String(siswa.kelas || '').trim().toUpperCase();
+  if (!silent && kelasHome !== '' && kelasSiswa !== kelasHome) {
+    const namaNatural = formatNamaSpeech(siswa.nama);
+    const pesanTolak = `${siswa.nama} kamu bukan anggota ${kelasHome}`;
+    setStatus(pesanTolak, true);
+    speak(`${namaNatural} kamu bukan anggota ${kelasHome}`);
+    return false;
+  }
+
   if (isKegiatanShalat(kegiatan) && isNonMuslim(siswa)) {
     if (!silent) {
       setStatus(`${siswa.nama} (Non-Muslim) tidak wajib ${kegiatan}.`);
@@ -622,8 +633,15 @@ function startScanning() {
           const list = await getAllSiswa();
           const siswa = list.find((s) => s.nisn === nisn);
           if (siswa) {
-            label = siswa.nama;
-            catatAbsen(siswa, 'HADIR');
+            const kelasHome = getKelasHomeAktif();
+            const kelasSiswa = String(siswa.kelas || '').trim().toUpperCase();
+            if (kelasHome !== '' && kelasSiswa !== kelasHome) {
+              label = `Bukan ${kelasHome}`;
+              catatAbsen(siswa, 'HADIR');
+            } else {
+              label = siswa.nama;
+              catatAbsen(siswa, 'HADIR');
+            }
           }
         } else {
           label = 'Terdeteksi ✓';
@@ -708,12 +726,7 @@ async function populateKelasHomeDropdown() {
   const kelasSet = await getUniqueKelasList();
   const select = document.getElementById('selectKelasHome');
   const prevVal = (select.value || '').trim().toUpperCase();
-  select.innerHTML = '';
-
-  if (kelasSet.length === 0) {
-    select.innerHTML = '<option value="">(Kosong)</option>';
-    return;
-  }
+  select.innerHTML = '<option value="">Semua Kelas</option>';
 
   kelasSet.forEach((k) => {
     const opt = document.createElement('option');
@@ -722,7 +735,11 @@ async function populateKelasHomeDropdown() {
     select.appendChild(opt);
   });
 
-  select.value = (prevVal && kelasSet.includes(prevVal)) ? prevVal : kelasSet[0];
+  if (prevVal && kelasSet.includes(prevVal)) {
+    select.value = prevVal;
+  } else {
+    select.value = '';
+  }
 }
 
 async function populateKelasDataDropdown() {
@@ -982,7 +999,7 @@ async function renderBelum() {
   });
 
   const container = document.getElementById('listBelum');
-  container.innerHTML = `<div style="font-size:0.8rem; font-weight:700; color:#14532d; margin-bottom:6px;">Kegiatan: ${kegiatan} | Kelas: ${kelasHome || '(Kosong)'}</div>`;
+  container.innerHTML = `<div style="font-size:0.8rem; font-weight:700; color:#14532d; margin-bottom:6px;">Kegiatan: ${kegiatan} | Kelas: ${kelasHome || 'Semua Kelas'}</div>`;
 
   if (belumList.length === 0) {
     container.innerHTML += '<small style="color:#16a34a;">Semua siswa sudah absen (atau belum ada data master).</small>';
@@ -1416,7 +1433,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('selectKelasHome').addEventListener('change', () => {
     updateCounters();
-    setStatus(`Filter kelas: ${getKelasHomeAktif()}`);
+    setStatus(`Filter kelas: ${getKelasHomeAktif() || 'Semua Kelas'}`);
   });
 
   document.getElementById('btnStartScan').addEventListener('click', startCamera);
