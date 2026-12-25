@@ -580,7 +580,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btnInfo').addEventListener('click', () => {
-    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Tombol DATA: Import CSV, tambah siswa, daftar wajah, download rekap & backup JSON.\n• Tombol INPUT MANUAL: Absen manual per kelas dalam bentuk Tabel Grid.\n• Klik Start Scanning untuk absen wajah.');
+    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Tombol DATA: Import CSV, import banyak foto sekaligus, tambah siswa, daftar wajah satu-satu, download rekap & backup JSON.\n• Tombol INPUT MANUAL: Absen manual per kelas dalam bentuk Tabel Grid.\n• Klik Start Scanning untuk absen wajah.');
   });
 
   // Buka Modal INPUT MANUAL (Grid Kelas)
@@ -686,7 +686,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.target.value = '';
   });
 
-  // Daftar wajah per siswa di menu DATA
+  // Daftar wajah satu-satu per siswa di menu DATA
   document.getElementById('facePhotoInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file || !targetNisnForPhoto) return;
@@ -722,6 +722,61 @@ document.addEventListener('DOMContentLoaded', async () => {
       e.target.value = '';
       targetNisnForPhoto = null;
     }
+  });
+
+  // Import Banyak Foto Wajah Sekaligus (nama file = NISN)
+  document.getElementById('bulkFaceInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
+
+    if (!modelLoaded) {
+      alert('Model AI belum selesai dimuat, tunggu sebentar ya.');
+      e.target.value = '';
+      return;
+    }
+
+    const statusEl = document.getElementById('bulkStatus');
+    const allSiswa = await getAllSiswa();
+    let berhasil = 0;
+    let gagal = 0;
+    let tidakCocok = 0;
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const nisnFile = file.name.replace(/\.[^/.]+$/, '').trim();
+      statusEl.textContent = `Memproses ${i + 1} / ${files.length}: ${file.name}...`;
+
+      const siswa = allSiswa.find((s) => s.nisn === nisnFile);
+      if (!siswa) {
+        tidakCocok++;
+        continue;
+      }
+
+      try {
+        const img = await faceapi.bufferToImage(file);
+        const detection = await faceapi
+          .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 }))
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+
+        if (!detection) {
+          gagal++;
+          continue;
+        }
+
+        siswa.descriptor = Array.from(detection.descriptor);
+        await saveSiswa(siswa);
+        berhasil++;
+      } catch (err) {
+        gagal++;
+      }
+    }
+
+    await renderSiswaData();
+    await rebuildFaceMatcher();
+    statusEl.textContent = `Selesai! Berhasil: ${berhasil} | Gagal deteksi: ${gagal} | NISN tidak ditemukan: ${tidakCocok}`;
+    alert(`Proses selesai!\n\n✓ Berhasil: ${berhasil}\n✗ Gagal deteksi wajah: ${gagal}\n? NISN tidak cocok: ${tidakCocok}`);
+    e.target.value = '';
   });
 
   // Download CSV (dari tombol di DATA maupun Rekap)
