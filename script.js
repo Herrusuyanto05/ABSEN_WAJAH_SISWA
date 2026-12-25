@@ -157,6 +157,66 @@ function deleteSiswa(nisn) {
   });
 }
 
+async function syncMasterFromAppsScript(showFeedback = false) {
+  if (!db) return;
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'getDaftarSiswa' })
+    });
+    const json = await res.json();
+    const serverList = Array.isArray(json.data) ? json.data : [];
+    if (serverList.length === 0) return;
+
+    const existingList = await getAllSiswa();
+    const existingMap = {};
+    existingList.forEach((s) => {
+      existingMap[String(s.nisn).trim()] = s;
+    });
+
+    let count = 0;
+    for (const s of serverList) {
+      if (!s || !s.nisn) continue;
+      const nisn = String(s.nisn).trim();
+      const old = existingMap[nisn];
+
+      await saveSiswa({
+        nisn,
+        nama: String(s.nama || (old && old.nama) || '').trim().toUpperCase(),
+        kelas: String(s.kelas || (old && old.kelas) || '').trim().toUpperCase(),
+        jk: String(s.jk || (old && old.jk) || '').trim().toUpperCase(),
+        agama: String(s.agama || (old && old.agama) || '').trim().toUpperCase(),
+        descriptor: old ? old.descriptor : null
+      });
+      count++;
+    }
+
+    await populateKelasHomeDropdown();
+    await populateKelasDataDropdown();
+    await updateCounters();
+    await rebuildFaceMatcher();
+
+    if (showFeedback) {
+      await showPopup({
+        title: 'Sinkron Master Selesai',
+        message: `${count} data siswa disinkronkan dari Apps Script. Wajah yang sudah terdaftar tetap aman.`,
+        type: 'success',
+        okText: 'Oke'
+      });
+    }
+  } catch (err) {
+    if (showFeedback) {
+      await showPopup({
+        title: 'Gagal Tarik Data',
+        message: 'Tidak dapat terhubung ke Apps Script. Data lokal tetap dipakai.',
+        type: 'warn',
+        okText: 'Tutup'
+      });
+    }
+  }
+}
+
 // =========================================
 // 3. LOCALSTORAGE, HELPER & SPEECH NATURAL
 // =========================================
@@ -1443,7 +1503,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadCameraList();
   await populateKelasHomeDropdown();
   await updateCounters();
-  loadModels();
+  loadModels().then(() => {
+    syncMasterFromAppsScript(false);
+  });
 
   document.getElementById('selectKegiatan').addEventListener('change', () => {
     updateCounters();
