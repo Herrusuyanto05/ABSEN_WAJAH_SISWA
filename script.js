@@ -208,7 +208,7 @@ function catatAbsen(siswa, status = 'HADIR', kegiatanOverride = null, allowUpdat
     status: statusUpper
   };
 
-  list.unshift(record);
+  list.push(record);
   saveAbsenHariIni(list);
   updateCounters();
 
