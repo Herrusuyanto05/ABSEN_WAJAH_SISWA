@@ -174,11 +174,14 @@ function catatAbsen(siswa, status = 'HADIR', kegiatanOverride = null, allowUpdat
   const idxAda = list.findIndex((item) => item.nisn === siswa.nisn && item.kegiatan === kegiatan);
   if (idxAda !== -1) {
     if (allowUpdate) {
-      list[idxAda].status = statusUpper;
-      list[idxAda].jam = jam;
-      saveAbsenHariIni(list);
-      updateCounters();
-      return true;
+      if (list[idxAda].status !== statusUpper) {
+        list[idxAda].status = statusUpper;
+        list[idxAda].jam = jam;
+        saveAbsenHariIni(list);
+        updateCounters();
+        return true;
+      }
+      return false;
     }
     if (!silent) {
       const namaNatural = formatNamaSpeech(siswa.nama);
@@ -481,6 +484,24 @@ async function populateKelasDataDropdown() {
   }
 }
 
+async function populateKelasRekapDropdown() {
+  const kelasSet = await getUniqueKelasList();
+  const select = document.getElementById('selectKelasRekap');
+  const prevVal = (select.value || '').trim().toUpperCase();
+  select.innerHTML = '<option value="">-- Pilih Kelas --</option>';
+
+  kelasSet.forEach((k) => {
+    const opt = document.createElement('option');
+    opt.value = k;
+    opt.textContent = k;
+    select.appendChild(opt);
+  });
+
+  if (prevVal && kelasSet.includes(prevVal)) {
+    select.value = prevVal;
+  }
+}
+
 async function updateCounters() {
   const siswaList = await getAllSiswa();
   const absenList = getAbsenHariIni();
@@ -504,7 +525,7 @@ async function updateCounters() {
 }
 
 // =========================================
-// 7. MODAL 1: TABEL GRID ABSEN MANUAL
+// 7. MODAL 1: TABEL GRID (HANYA ISI YANG BELUM ABSEN)
 // =========================================
 async function populateKelasDropdown(preferKelas = null) {
   const kelasSet = await getUniqueKelasList();
@@ -550,19 +571,21 @@ async function renderManualTable(kelas) {
     const rec = mapSudah[s.nisn];
     const savedStatus = rec ? rec.status.toUpperCase() : '';
     const nonMuslimDisabled = isShalat && isNonMuslim(s);
+    const alreadySavedLocked = Boolean(rec);
+    const isLocked = nonMuslimDisabled || alreadySavedLocked;
 
     const tr = document.createElement('tr');
     if (nonMuslimDisabled) {
       tr.classList.add('row-nonmuslim');
-    } else if (rec) {
+    } else if (alreadySavedLocked) {
       tr.classList.add('row-saved');
     }
 
     const radiosHtml = statuses.map((st) => {
       const isChecked = savedStatus === st.toUpperCase();
       return `
-        <label class="radio-pill ${isChecked ? 'selected' : ''}">
-          <input type="radio" name="status_${s.nisn}" value="${st}" data-nisn="${s.nisn}" ${isChecked ? 'checked' : ''} ${nonMuslimDisabled ? 'disabled' : ''} />
+        <label class="radio-pill ${isChecked ? 'selected' : ''}" style="${isLocked ? 'opacity:0.65; cursor:not-allowed;' : ''}">
+          <input type="radio" name="status_${s.nisn}" value="${st}" data-nisn="${s.nisn}" ${isChecked ? 'checked' : ''} ${isLocked ? 'disabled' : ''} />
           <span>${st}</span>
         </label>
       `;
@@ -726,19 +749,34 @@ async function renderBelum() {
 }
 
 // =========================================
-// 10. MODAL 4: REKAP & EDIT ABSEN
+// 10. MODAL 4: REKAP (FILTER KELAS, CARI & EDIT ABSEN)
 // =========================================
 function renderRekap() {
   const list = getAbsenHariIni();
+  const selectedKelas = (document.getElementById('selectKelasRekap').value || '').trim().toUpperCase();
+  const keyword = (document.getElementById('searchRekap').value || '').trim().toUpperCase();
   const container = document.getElementById('listRekap');
   container.innerHTML = '';
 
-  if (list.length === 0) {
-    container.innerHTML = '<small style="color:#64748b;">Belum ada data absen hari ini.</small>';
+  if (!selectedKelas) {
+    container.innerHTML = '<small style="color:#64748b;">Pilih kelas terlebih dahulu untuk menampilkan data rekap.</small>';
     return;
   }
 
-  list.forEach((a, idx) => {
+  const filtered = list
+    .map((a, idx) => ({ ...a, originalIndex: idx }))
+    .filter((a) => {
+      if (String(a.kelas || '').trim().toUpperCase() !== selectedKelas) return false;
+      if (keyword && !String(a.nama || '').toUpperCase().includes(keyword)) return false;
+      return true;
+    });
+
+  if (filtered.length === 0) {
+    container.innerHTML = '<small style="color:#64748b;">Tidak ada data absen yang cocok.</small>';
+    return;
+  }
+
+  filtered.forEach((a) => {
     const item = document.createElement('div');
     item.className = 'list-item';
     item.innerHTML = `
@@ -748,7 +786,7 @@ function renderRekap() {
       </div>
       <div style="display:flex; align-items:center; gap:6px;">
         <span style="font-size:0.78rem; font-weight:700; color:#16a34a;">${a.jam}</span>
-        <button class="btn-sm btn-amber" data-edit-absen="${idx}" style="padding:5px 8px;">Edit</button>
+        <button class="btn-sm btn-amber" data-edit-absen="${a.originalIndex}" style="padding:5px 8px;">Edit</button>
       </div>
     `;
     container.appendChild(item);
@@ -1112,7 +1150,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btnInfo').addEventListener('click', () => {
-    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Pilih Kegiatan & Kelas di halaman awal.\n• Tombol DATA: Import CSV, Bulk Foto, Lihat Rekapan, Download Excel 7 Sheet, Backup/Restore Wajah (.json), Hapus Cache & Edit Data per kelas.\n• Tombol INPUT MANUAL: Tabel Grid (non-muslim otomatis abu-abu khusus Shalat).\n• Tombol Rekap: Bisa Edit status absen.');
+    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Pilih Kegiatan & Kelas di halaman awal.\n• Tombol DATA: Import CSV, Bulk Foto, Lihat Rekapan, Download Excel 7 Sheet, Backup/Restore Wajah (.json), Hapus Cache & Edit Data per kelas.\n• Tombol INPUT MANUAL: Tabel Grid (hanya mengisi yang belum absen; siswa sudah absen & non-muslim terkunci).\n• Tombol Rekap: Pilih kelas/cari nama lalu klik Edit untuk mengubah status & jam siswa.');
   });
 
   document.getElementById('btnClearCache').addEventListener('click', clearAppCacheAndReload);
@@ -1133,10 +1171,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderManualTable(e.target.value);
   });
 
+  // Simpan dari Tabel Grid: HANYA simpan siswa yang belum absen (allowUpdate = false)
   document.getElementById('btnSaveGrid').addEventListener('click', async () => {
     const checkedRadios = Array.from(document.querySelectorAll('#tbodyManualGrid input[type="radio"]:checked:not(:disabled)'));
     if (checkedRadios.length === 0) {
-      alert('Pilih status kehadiran minimal untuk 1 siswa.');
+      alert('Pilih status kehadiran untuk siswa yang belum absen terlebih dahulu.');
       return;
     }
 
@@ -1148,15 +1187,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       const nisn = radio.getAttribute('data-nisn');
       const status = radio.value;
       const siswa = allSiswa.find((s) => s.nisn === nisn);
-      if (siswa && catatAbsen(siswa, status, kegiatan, true, true)) {
+      if (siswa && catatAbsen(siswa, status, kegiatan, false, true)) {
         count++;
       }
     }
 
     await renderManualTable(document.getElementById('selectKelasGrid').value);
     await updateCounters();
-    setStatus(`Input manual selesai: ${count} data siswa (${kegiatan}) disimpan.`);
-    alert(`Berhasil menyimpan ${count} data absen untuk ${kegiatan}!`);
+    setStatus(`Input manual selesai: ${count} siswa baru (${kegiatan}) disimpan.`);
+    alert(`Berhasil menyimpan ${count} data absen baru untuk ${kegiatan}!`);
   });
 
   // Buka Modal DATA
@@ -1199,10 +1238,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('modalBelum').classList.remove('hidden');
   });
 
-  document.getElementById('btnRekap').addEventListener('click', () => {
+  document.getElementById('btnRekap').addEventListener('click', async () => {
+    await populateKelasRekapDropdown();
+    document.getElementById('searchRekap').value = '';
     renderRekap();
     document.getElementById('modalRekap').classList.remove('hidden');
   });
+
+  document.getElementById('selectKelasRekap').addEventListener('change', renderRekap);
+  document.getElementById('searchRekap').addEventListener('input', renderRekap);
 
   // Tutup Modal
   document.querySelectorAll('[data-close]').forEach((btn) => {
@@ -1233,7 +1277,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     alert(`Data ${siswa.nama} berhasil diperbarui!`);
   });
 
-  // Submit Edit Status Absen
+  // Submit Edit Status Absen (Hanya siswa yg diedit yg berubah status & jamnya)
   document.getElementById('formEditAbsen').addEventListener('submit', (e) => {
     e.preventDefault();
     const idx = Number(document.getElementById('editAbsenIndex').value);
@@ -1241,12 +1285,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const list = getAbsenHariIni();
     if (!list[idx]) return;
 
-    list[idx].status = newStatus;
-    saveAbsenHariIni(list);
+    if (list[idx].status !== newStatus) {
+      list[idx].status = newStatus;
+      list[idx].jam = new Date().toLocaleTimeString('id-ID', { hour12: false });
+      saveAbsenHariIni(list);
+    }
+
     document.getElementById('modalEditAbsen').classList.add('hidden');
     renderRekap();
     updateCounters();
-    setStatus(`Status ${list[idx].nama} diubah menjadi ${newStatus}.`);
+    setStatus(`Status ${list[idx].nama} diubah menjadi ${newStatus} (${list[idx].jam}).`);
   });
 
   // Tambah siswa manual (Poin 5)
