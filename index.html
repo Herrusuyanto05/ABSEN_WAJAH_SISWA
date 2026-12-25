@@ -84,29 +84,45 @@
     <button id="btnRekap" class="fab fab-right">Rekap (<span id="countRekap">0</span>)</button>
   </div>
 
-  <!-- MODAL 1: INPUT MANUAL (TABEL GRID KELAS) -->
+  <!-- MODAL 1: INPUT ABSEN MANUAL (TABEL GRID) PERSIS GAMBAR 2 -->
   <div id="modalManual" class="modal hidden">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3>Input Manual (Tabel Grid Kelas)</h3>
-        <button class="close-btn" data-close="modalManual">×</button>
+    <div class="modal-content modal-manual-box">
+      <div class="modal-header-clean">
+        <h3>Input Absen Manual (Tabel Grid)</h3>
+        <button class="close-btn-dark" data-close="modalManual">×</button>
       </div>
-      <div class="modal-body">
-        <div class="section-box">
-          <label class="label-sm" for="selectKelasGrid">Pilih Kelas:</label>
-          <select id="selectKelasGrid" class="select-sm"></select>
+      <div class="modal-body-clean">
+        <div class="manual-field">
+          <label for="selectKegiatanGrid">Pilih Kegiatan:</label>
+          <select id="selectKegiatanGrid" class="manual-select">
+            <option value="PIKET HARIAN">PIKET HARIAN</option>
+            <option value="LITERASI">LITERASI</option>
+            <option value="GERTAZ">GERTAZ</option>
+            <option value="MATEMATIKA">MATEMATIKA</option>
+            <option value="SHALAT DZUHUR">SHALAT DZUHUR</option>
+            <option value="SHALAT ASHAR">SHALAT ASHAR</option>
+          </select>
         </div>
 
-        <div class="section-box">
-          <label class="label-sm" for="selectStatusGrid">Pilih Status Kehadiran (<span id="labelKegiatanGrid">-</span>):</label>
-          <select id="selectStatusGrid" class="select-sm"></select>
+        <div class="manual-field">
+          <label for="selectKelasGrid">Pilih Kelas:</label>
+          <select id="selectKelasGrid" class="manual-select"></select>
         </div>
 
-        <div class="modal-actions">
-          <button id="btnCheckAllGrid" class="btn-sm btn-blue">Ceklis Semua Belum</button>
-          <button id="btnSaveGrid" class="btn-sm btn-green">Simpan Status</button>
+        <div class="manual-table-wrap">
+          <table class="manual-table">
+            <thead>
+              <tr>
+                <th class="col-no">No</th>
+                <th class="col-nama">Nama Siswa</th>
+                <th class="col-status">Status Kehadiran</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyManualGrid"></tbody>
+          </table>
         </div>
-        <div id="gridKelasArea" class="grid-kelas"></div>
+
+        <button id="btnSaveGrid" class="btn-save-all">SIMPAN SEMUA DATA</button>
       </div>
     </div>
   </div>
