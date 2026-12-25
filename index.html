@@ -6,10 +6,10 @@
   <title>ABSENSI DIGITAL - PAK HERRU SUYANTO, S.Pd</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00a8ff" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2" />
   <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script defer src="script.js?v=2"></script>
+  <script defer src="script.js?v=3"></script>
 </head>
 <body>
   <div class="main-card">
@@ -74,10 +74,18 @@
       Pilih kegiatan, lalu scan wajah siswa
     </div>
 
-    <!-- Tombol Input Manual (Tabel Grid Kelas) -->
-    <button id="btnOpenManual" class="btn-dark-green">
-      INPUT MANUAL (Tabel Grid Kelas)
-    </button>
+    <!-- Tombol Sejajar: INPUT MANUAL | KIRIM + Waktu Mundur -->
+    <div class="action-row-2">
+      <button id="btnOpenManual" class="btn-dark-green btn-half">
+        INPUT MANUAL
+      </button>
+      <div class="kirim-wrap">
+        <div id="countdownTimer" class="countdown-badge hidden">Auto-kirim: 10:00</div>
+        <button id="btnKirimSheets" class="btn-kirim btn-half">
+          KIRIM
+        </button>
+      </div>
+    </div>
 
     <!-- Footer -->
     <footer class="app-footer">
