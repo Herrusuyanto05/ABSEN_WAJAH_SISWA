@@ -428,18 +428,45 @@ canvas#overlay {
 .grid-card .grid-info small {
   font-size: 0.7rem;
   color: #475569;
+  font-weight: 600;
 }
 
-/* Status HADIR = Hijau */
-.grid-card.hadir {
+/* Warna Status di Tabel Grid Kelas */
+.grid-card.status-hadir {
   background-color: #bbf7d0;
   border-color: #16a34a;
 }
+.grid-card.status-hadir .grid-info small { color: #14532d; }
 
-.grid-card.hadir .grid-info small {
-  color: #14532d;
-  font-weight: 700;
+.grid-card.status-sakit {
+  background-color: #fef08a;
+  border-color: #eab308;
 }
+.grid-card.status-sakit .grid-info small { color: #713f12; }
+
+.grid-card.status-izin {
+  background-color: #bae6fd;
+  border-color: #0284c7;
+}
+.grid-card.status-izin .grid-info small { color: #0c4a6e; }
+
+.grid-card.status-alpa {
+  background-color: #fecaca;
+  border-color: #dc2626;
+}
+.grid-card.status-alpa .grid-info small { color: #7f1d1d; }
+
+.grid-card.status-terlambat {
+  background-color: #fed7aa;
+  border-color: #ea580c;
+}
+.grid-card.status-terlambat .grid-info small { color: #7c2d12; }
+
+.grid-card.status-haid {
+  background-color: #e9d5ff;
+  border-color: #9333ea;
+}
+.grid-card.status-haid .grid-info small { color: #581c87; }
 
 .list-area {
   display: flex;
