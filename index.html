@@ -217,7 +217,7 @@
     </div>
   </div>
 
-  <!-- MODAL 4: REKAP HARI INI -->
+  <!-- MODAL 4: REKAP HARI INI (FILTER KELAS & CARI NAMA) -->
   <div id="modalRekap" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -228,6 +228,16 @@
         <div class="modal-actions">
           <button id="btnExportExcel2" class="btn-sm btn-green">Download Excel (.xlsx)</button>
           <button id="btnClearAbsen" class="btn-sm btn-red">Reset Hari Ini</button>
+        </div>
+        <div class="form-row-2" style="margin-bottom:10px;">
+          <div style="flex:1;">
+            <select id="selectKelasRekap" class="manual-select" style="padding:8px 10px; font-size:0.88rem;">
+              <option value="">-- Pilih Kelas --</option>
+            </select>
+          </div>
+          <div style="flex:1.2;">
+            <input type="text" id="searchRekap" class="manual-select" placeholder="Cari nama siswa..." style="padding:8px 10px; font-size:0.88rem;" />
+          </div>
         </div>
         <div id="listRekap" class="list-area"></div>
       </div>
