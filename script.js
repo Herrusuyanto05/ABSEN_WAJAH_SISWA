@@ -71,7 +71,7 @@ function deleteSiswa(nisn) {
 }
 
 // =========================================
-// 3. LOCALSTORAGE (REKAP ABSEN HARIAN)
+// 3. LOCALSTORAGE (REKAP ABSEN HARIAN) & SPEECH NATURAL
 // =========================================
 function getTodayKey() {
   const now = new Date();
@@ -110,12 +110,28 @@ function setStatus(text) {
   document.getElementById('statusBar').textContent = text;
 }
 
+function formatNamaSpeech(nama) {
+  return String(nama || '')
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 function speak(text) {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
+
+  // Ubah ke huruf kecil semua agar tidak dieja seperti singkatan / tidak kaku
+  const naturalText = text.toLowerCase();
+  const utter = new SpeechSynthesisUtterance(naturalText);
   utter.lang = 'id-ID';
-  utter.rate = 1.05;
+  utter.rate = 1.0;
+  utter.pitch = 1.0;
+
+  // Pilih suara Indonesia yang tersedia jika ada
+  const voices = window.speechSynthesis.getVoices();
+  const idVoice = voices.find((v) => v.lang.toLowerCase().includes('id'));
+  if (idVoice) utter.voice = idVoice;
+
   window.speechSynthesis.speak(utter);
 }
 
@@ -136,8 +152,9 @@ function catatAbsen(siswa, status = 'HADIR', kegiatanOverride = null, allowUpdat
       return true;
     }
     if (!silent) {
+      const namaNatural = formatNamaSpeech(siswa.nama);
       setStatus(`${siswa.nama} sudah tercatat ${list[idxAda].status} (${list[idxAda].jam})`);
-      speak(`${siswa.nama}, sudah absen.`);
+      speak(`${namaNatural}, sudah absen.`);
     }
     return false;
   }
@@ -157,8 +174,9 @@ function catatAbsen(siswa, status = 'HADIR', kegiatanOverride = null, allowUpdat
   updateCounters();
 
   if (!silent) {
+    const namaNatural = formatNamaSpeech(siswa.nama);
     setStatus(`${statusUpper}: ${siswa.nama} (${siswa.kelas}) - ${kegiatan}`);
-    speak(`Terima kasih ${siswa.nama}, ${status.toLowerCase()}.`);
+    speak(`Terima kasih ${namaNatural}, ${status.toLowerCase()}.`);
   }
   return true;
 }
