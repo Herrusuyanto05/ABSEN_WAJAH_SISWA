@@ -2,10 +2,12 @@
 // 1. KONFIGURASI & REGISTRASI PWA
 // =========================================
 const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwuT9M10_LdHxmJ_3sxKy719NGw2cWW-7mwIm5ewZWtug-v1e2AyackI_vrUX0zfuJt9A/exec';
 const DB_NAME = 'AbsenWajahDB';
 const DB_VERSION = 1;
 const STORE_SISWA = 'siswa';
 const STORAGE_ABSEN_KEY = 'absen_wajah_rekap_v2';
+const AUTO_SEND_DELAY_MS = 10 * 60 * 1000; // 10 menit
 
 let db = null;
 let modelLoaded = false;
@@ -15,6 +17,11 @@ let faceMatcher = null;
 let cooldownMap = {};
 let lastUnknownNotif = 0;
 let targetNisnForPhoto = null;
+
+// Timer Auto-Kirim 10 Menit
+let autoSendInterval = null;
+let autoSendTargetTime = null;
+let isSendingSheets = false;
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -214,6 +221,125 @@ function catatAbsen(siswa, status = 'HADIR', kegiatanOverride = null, allowUpdat
 }
 
 // =========================================
+// 3B. KIRIM KE GOOGLE SHEETS & AUTO-KIRIM 10 MENIT
+// =========================================
+function stopAutoSendTimer() {
+  if (autoSendInterval) {
+    clearInterval(autoSendInterval);
+    autoSendInterval = null;
+  }
+  autoSendTargetTime = null;
+  const badge = document.getElementById('countdownTimer');
+  if (badge) badge.classList.add('hidden');
+}
+
+function updateAutoSendUI() {
+  if (!autoSendTargetTime) return;
+  const badge = document.getElementById('countdownTimer');
+  if (!badge) return;
+
+  const sisaMs = autoSendTargetTime - Date.now();
+  if (sisaMs <= 0) {
+    stopAutoSendTimer();
+    kirimKeSheets(true);
+    return;
+  }
+
+  const totalDetik = Math.ceil(sisaMs / 1000);
+  const menit = String(Math.floor(totalDetik / 60)).padStart(2, '0');
+  const detik = String(totalDetik % 60).padStart(2, '0');
+  badge.textContent = `Auto-kirim: ${menit}:${detik}`;
+  badge.classList.remove('hidden');
+}
+
+function startAutoSendTimer() {
+  stopAutoSendTimer();
+  const list = getAbsenHariIni();
+  if (list.length === 0) return;
+
+  autoSendTargetTime = Date.now() + AUTO_SEND_DELAY_MS;
+  updateAutoSendUI();
+  autoSendInterval = setInterval(updateAutoSendUI, 1000);
+}
+
+async function kirimKeSheets(isAuto = false) {
+  if (isSendingSheets) return;
+  const list = getAbsenHariIni();
+
+  if (list.length === 0) {
+    if (!isAuto) alert('Belum ada data absen hari ini untuk dikirim.');
+    return;
+  }
+
+  if (!isAuto) {
+    if (!confirm(`Kirim ${list.length} data absen hari ini ke Google Sheets (HASIL ABSEN)?\n\nData yang sudah ada tidak akan ganda.`)) {
+      return;
+    }
+  }
+
+  stopAutoSendTimer();
+  isSendingSheets = true;
+
+  const btn = document.getElementById('btnKirimSheets');
+  const textAsli = btn ? btn.textContent : 'KIRIM';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'MENGIRIM...';
+  }
+  setStatus(isAuto ? 'Auto-kirim: mengirim hasil absen ke Sheets...' : 'Mengirim hasil absen ke Sheets...');
+
+  const perKegiatan = {};
+  list.forEach((a) => {
+    const keg = a.kegiatan || 'PIKET HARIAN';
+    if (!perKegiatan[keg]) perKegiatan[keg] = [];
+    perKegiatan[keg].push({
+      nisn: String(a.nisn).trim(),
+      keterangan: String(a.status || 'HADIR').toUpperCase()
+    });
+  });
+
+  try {
+    const laporan = [];
+    for (const keg of Object.keys(perKegiatan)) {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'simpanAbsenMassal',
+          payload: {
+            kegiatan: keg,
+            items: perKegiatan[keg]
+          }
+        })
+      });
+      const result = await res.json();
+      laporan.push(`${keg}: ${result.message || result.status}`);
+    }
+    setStatus('Hasil absen berhasil dikirim ke Google Sheets ✓');
+    if (!isAuto) {
+      alert('Selesai dikirim ke Google Sheets!\n\n' + laporan.join('\n'));
+    }
+  } catch (err) {
+    setStatus('Gagal kirim ke Sheets (cek koneksi internet).', true);
+    if (!isAuto) {
+      alert('Gagal mengirim ke Sheets. Pastikan ada koneksi internet.\nDetail: ' + err.message);
+    }
+  } finally {
+    isSendingSheets = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = textAsli;
+    }
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && autoSendTargetTime) {
+    updateAutoSendUI();
+  }
+});
+
+// =========================================
 // 4. LOAD MODEL FACE-API.JS
 // =========================================
 async function loadModels() {
@@ -280,7 +406,8 @@ async function startCamera() {
     return;
   }
 
-  stopCamera();
+  stopAutoSendTimer();
+  stopCamera(false);
 
   const selectVal = document.getElementById('cameraSelect').value;
   const constraints = { video: true, audio: false };
@@ -312,7 +439,7 @@ async function startCamera() {
   }
 }
 
-function stopCamera() {
+function stopCamera(triggerTimer = true) {
   if (scanInterval) {
     clearInterval(scanInterval);
     scanInterval = null;
@@ -326,7 +453,10 @@ function stopCamera() {
   document.getElementById('cameraPlaceholder').classList.remove('hidden');
   document.getElementById('btnStopScan').classList.add('hidden');
   document.getElementById('btnStartScan').classList.remove('hidden');
-  setStatus('Scanning dihentikan.');
+  if (triggerTimer) {
+    setStatus('Scanning dihentikan.');
+    startAutoSendTimer();
+  }
 }
 
 function triggerUnknownFaceNotif() {
@@ -1139,7 +1269,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btnStartScan').addEventListener('click', startCamera);
-  document.getElementById('btnStopScan').addEventListener('click', stopCamera);
+  document.getElementById('btnStopScan').addEventListener('click', () => stopCamera(true));
+  document.getElementById('btnKirimSheets').addEventListener('click', () => kirimKeSheets(false));
 
   document.getElementById('scanFileInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
@@ -1150,7 +1281,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btnInfo').addEventListener('click', () => {
-    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Pilih Kegiatan & Kelas di halaman awal.\n• Tombol DATA: Import CSV, Bulk Foto, Lihat Rekapan, Download Excel 7 Sheet, Backup/Restore Wajah (.json), Hapus Cache & Edit Data per kelas.\n• Tombol INPUT MANUAL: Tabel Grid (hanya mengisi yang belum absen; siswa sudah absen & non-muslim terkunci).\n• Tombol Rekap: Pilih kelas/cari nama lalu klik Edit untuk mengubah status & jam siswa.');
+    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Pilih Kegiatan & Kelas di halaman awal.\n• Tombol KIRIM: Kirim hasil absen hari ini ke Google Sheets (HASIL ABSEN). Otomatis kirim 10 menit setelah Stop Scanning.\n• Tombol DATA: Import CSV, Bulk Foto, Lihat Rekapan, Download Excel 7 Sheet, Backup/Restore Wajah (.json), Hapus Cache & Edit Data per kelas.\n• Tombol INPUT MANUAL: Tabel Grid (hanya mengisi yang belum absen; siswa sudah absen & non-muslim terkunci).\n• Tombol Rekap: Pilih kelas/cari nama lalu klik Edit untuk mengubah status & jam siswa.');
   });
 
   document.getElementById('btnClearCache').addEventListener('click', clearAppCacheAndReload);
@@ -1448,6 +1579,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btnClearAbsen').addEventListener('click', () => {
     if (confirm('Yakin hapus semua rekap absen hari ini?')) {
       saveAbsenHariIni([]);
+      stopAutoSendTimer();
       renderRekap();
       updateCounters();
     }
