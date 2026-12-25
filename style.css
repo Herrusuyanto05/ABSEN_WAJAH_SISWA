@@ -265,7 +265,7 @@ canvas#overlay {
   background-color: #e60023;
 }
 
-/* Modal */
+/* Modal Umum */
 .modal {
   position: fixed;
   inset: 0;
@@ -317,6 +317,207 @@ canvas#overlay {
   flex: 1;
 }
 
+/* ===================================================
+   MODAL INPUT ABSEN MANUAL (TABEL GRID) PERSIS GAMBAR 2
+   =================================================== */
+.modal-manual-box {
+  border: none;
+  border-radius: 18px;
+  max-height: 90vh;
+}
+
+.modal-header-clean {
+  background-color: #ffffff;
+  padding: 16px 18px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header-clean h3 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #1565c0;
+}
+
+.close-btn-dark {
+  background: none;
+  border: none;
+  color: #4b5563;
+  font-size: 1.6rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.modal-body-clean {
+  padding: 0 16px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex: 1;
+}
+
+.manual-field {
+  margin-bottom: 12px;
+}
+
+.manual-field label {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 6px;
+}
+
+.manual-select {
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 0.95rem;
+  color: #111827;
+  background-color: #f3f4f6;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  outline: none;
+}
+
+.manual-select:focus {
+  border-color: #1565c0;
+  background-color: #ffffff;
+}
+
+.manual-table-wrap {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+
+.manual-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: #ffffff;
+}
+
+.manual-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: #1565c0;
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 10px 8px;
+  text-align: left;
+}
+
+.manual-table .col-no {
+  width: 34px;
+  text-align: center;
+}
+
+.manual-table .col-nama {
+  width: 48%;
+}
+
+.manual-table .col-status {
+  width: 42%;
+}
+
+.manual-table tbody tr {
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.manual-table tbody tr.row-saved {
+  background-color: #f0fdf4;
+}
+
+.manual-table td {
+  padding: 12px 8px;
+  vertical-align: top;
+}
+
+.td-no {
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.td-nama strong {
+  display: block;
+  font-size: 0.92rem;
+  color: #111827;
+  line-height: 1.25;
+}
+
+.td-nama small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  color: #6b7280;
+}
+
+.td-nama .badge-tercatat {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 7px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 999px;
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+/* Pilihan Radio Status Vertikal */
+.radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.radio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  padding: 6px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background-color: #ffffff;
+  font-size: 0.85rem;
+  color: #111827;
+  cursor: pointer;
+}
+
+.radio-pill input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #1565c0;
+  cursor: pointer;
+}
+
+.radio-pill.selected {
+  border-color: #1565c0;
+  background-color: #eff6ff;
+  font-weight: 700;
+}
+
+.btn-save-all {
+  width: 100%;
+  padding: 14px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #ffffff;
+  background-color: #1565c0;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  letter-spacing: 0.4px;
+}
+
+/* Style Modal DATA, Belum, Rekap */
 .section-box {
   background-color: #f0fdf4;
   border: 1px solid #86efac;
@@ -331,16 +532,6 @@ canvas#overlay {
   font-weight: 700;
   color: #14532d;
   margin-bottom: 6px;
-}
-
-.select-sm {
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid #16a34a;
-  font-size: 0.9rem;
-  font-weight: 700;
-  background-color: #fff;
 }
 
 .input-sm {
@@ -384,89 +575,6 @@ canvas#overlay {
 .btn-green { background-color: #16a34a; }
 .btn-blue { background-color: #0284c7; }
 .btn-red { background-color: #dc2626; }
-
-/* Tabel Grid Kelas (Input Manual) */
-.grid-kelas {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.grid-card {
-  border: 2px solid #cbd5e1;
-  background-color: #ffffff;
-  border-radius: 10px;
-  padding: 9px 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-
-.grid-card input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: #16a34a;
-  flex-shrink: 0;
-}
-
-.grid-card .grid-info {
-  overflow: hidden;
-}
-
-.grid-card .grid-info strong {
-  display: block;
-  font-size: 0.8rem;
-  color: #0f172a;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.grid-card .grid-info small {
-  font-size: 0.7rem;
-  color: #475569;
-  font-weight: 600;
-}
-
-/* Warna Status di Tabel Grid Kelas */
-.grid-card.status-hadir {
-  background-color: #bbf7d0;
-  border-color: #16a34a;
-}
-.grid-card.status-hadir .grid-info small { color: #14532d; }
-
-.grid-card.status-sakit {
-  background-color: #fef08a;
-  border-color: #eab308;
-}
-.grid-card.status-sakit .grid-info small { color: #713f12; }
-
-.grid-card.status-izin {
-  background-color: #bae6fd;
-  border-color: #0284c7;
-}
-.grid-card.status-izin .grid-info small { color: #0c4a6e; }
-
-.grid-card.status-alpa {
-  background-color: #fecaca;
-  border-color: #dc2626;
-}
-.grid-card.status-alpa .grid-info small { color: #7f1d1d; }
-
-.grid-card.status-terlambat {
-  background-color: #fed7aa;
-  border-color: #ea580c;
-}
-.grid-card.status-terlambat .grid-info small { color: #7c2d12; }
-
-.grid-card.status-haid {
-  background-color: #e9d5ff;
-  border-color: #9333ea;
-}
-.grid-card.status-haid .grid-info small { color: #581c87; }
 
 .list-area {
   display: flex;
