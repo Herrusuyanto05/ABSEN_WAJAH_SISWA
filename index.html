@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Absen Wajah Siswa</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#39ff14" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- Library face-api.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <!-- Header -->
+  <header class="app-header">
+    <h1>ABSEN WAJAH</h1>
+    <p id="statusModel" class="status-badge">Memuat model AI...</p>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="app-main">
+    <!-- TAB 1: SCAN WAJAH -->
+    <section id="tab-scan" class="tab-content active">
+      <div class="camera-wrapper">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="overlay"></canvas>
+        <div id="scanFeedback" class="scan-feedback hidden"></div>
+      </div>
+
+      <div class="controls-row">
+        <button id="btnStartCam" class="btn btn-primary">Mulai Kamera</button>
+        <button id="btnSwitchCam" class="btn btn-secondary">Ganti Kamera</button>
+      </div>
+
+      <div class="card last-scan-card">
+        <h3>Hasil Scan Terakhir</h3>
+        <div id="lastScanInfo">Belum ada scan hari ini.</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DATA MASTER & WAJAH -->
+    <section id="tab-data" class="tab-content">
+      <div class="card">
+        <h3>1. Import Data Master (CSV)</h3>
+        <p class="hint">Format kolom: <b>NISN,NAMA,KELAS</b></p>
+        <input type="file" id="csvInput" accept=".csv" class="file-input" />
+      </div>
+
+      <div class="card">
+        <h3>2. Tambah Siswa Manual</h3>
+        <form id="formAddSiswa" class="form-stack">
+          <input type="text" id="inputNisn" placeholder="NISN" required />
+          <input type="text" id="inputNama" placeholder="Nama Lengkap" required />
+          <input type="text" id="inputKelas" placeholder="Kelas (mis: XII B2)" required />
+          <button type="submit" class="btn btn-primary">Simpan Siswa</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Daftar Siswa (<span id="countSiswa">0</span>)</h3>
+        <div id="listSiswa" class="list-container"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: REKAP & BACKUP -->
+    <section id="tab-rekap" class="tab-content">
+      <div class="card">
+        <h3>Rekap Absen Hari Ini (<span id="countAbsen">0</span>)</h3>
+        <div class="controls-row">
+          <button id="btnExportCsv" class="btn btn-primary">Download CSV</button>
+          <button id="btnClearAbsen" class="btn btn-danger">Reset Hari Ini</button>
+        </div>
+        <div id="listAbsen" class="list-container"></div>
+      </div>
+
+      <div class="card">
+        <h3>Backup & Restore Data Wajah</h3>
+        <p class="hint">Simpan file <b>.json</b> agar data wajah aman jika ganti HP.</p>
+        <div class="controls-row">
+          <button id="btnBackupJson" class="btn btn-secondary">Backup JSON</button>
+          <label class="btn btn-secondary file-label">
+            Restore JSON
+            <input type="file" id="restoreJsonInput" accept=".json" hidden />
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Navigasi Bawah -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="tab-scan">
+      <span>📷</span>
+      <small>Scan</small>
+    </button>
+    <button class="nav-btn" data-tab="tab-data">
+      <span>👤</span>
+      <small>Data</small>
+    </button>
+    <button class="nav-btn" data-tab="tab-rekap">
+      <span>📋</span>
+      <small>Rekap</small>
+    </button>
+  </nav>
+
+  <!-- Input tersembunyi untuk daftar foto wajah per siswa -->
+  <input type="file" id="facePhotoInput" accept="image/*" capture="user" hidden />
+</body>
+</html>
