@@ -34,7 +34,7 @@
 
     <!-- Kotak Scanner Wajah -->
     <div class="scanner-box">
-      <button id="btnInfo" class="info-icon" title="Info & Pengaturan">i</button>
+      <button id="btnInfo" class="info-icon" title="Info">i</button>
 
       <div id="cameraPlaceholder" class="camera-placeholder">
         <div class="face-icon">🧑</div>
@@ -65,7 +65,7 @@
       Pilih kegiatan, lalu scan wajah siswa
     </div>
 
-    <!-- Tombol Input Manual & Data Wajah -->
+    <!-- Tombol Input Manual (Tabel Grid Kelas) -->
     <button id="btnOpenManual" class="btn-dark-green">
       INPUT MANUAL (Tabel Grid Kelas)
     </button>
@@ -77,34 +77,74 @@
     </footer>
   </div>
 
-  <!-- Tombol Melayang Bawah -->
-  <button id="btnBelum" class="fab fab-left">Belum (<span id="countBelum">0</span>)</button>
-  <button id="btnRekap" class="fab fab-right">Rekap (<span id="countRekap">0</span>)</button>
+  <!-- 3 Tombol Melayang Bawah: Belum | DATA | Rekap -->
+  <div class="fab-bar">
+    <button id="btnBelum" class="fab fab-left">Belum (<span id="countBelum">0</span>)</button>
+    <button id="btnData" class="fab fab-center">DATA</button>
+    <button id="btnRekap" class="fab fab-right">Rekap (<span id="countRekap">0</span>)</button>
+  </div>
 
-  <!-- MODAL: INPUT MANUAL & DATA WAJAH -->
+  <!-- MODAL 1: INPUT MANUAL (TABEL GRID KELAS) -->
   <div id="modalManual" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
-        <h3>Data Siswa & Daftar Wajah</h3>
+        <h3>Input Manual (Tabel Grid Kelas)</h3>
         <button class="close-btn" data-close="modalManual">×</button>
       </div>
       <div class="modal-body">
         <div class="section-box">
-          <label class="label-sm">Import Data Master CSV (NISN,NAMA,KELAS)</label>
-          <input type="file" id="csvInput" accept=".csv" class="input-sm" />
+          <label class="label-sm" for="selectKelasGrid">Pilih Kelas:</label>
+          <select id="selectKelasGrid" class="select-sm"></select>
         </div>
-        <form id="formAddSiswa" class="form-inline">
-          <input type="text" id="inputNisn" placeholder="NISN" required />
-          <input type="text" id="inputNama" placeholder="Nama" required />
-          <input type="text" id="inputKelas" placeholder="Kelas" required />
-          <button type="submit" class="btn-sm btn-green">+ Tambah</button>
-        </form>
-        <div id="listSiswa" class="list-area"></div>
+        <div class="modal-actions">
+          <button id="btnCheckAllGrid" class="btn-sm btn-blue">Ceklis Semua Belum</button>
+          <button id="btnSaveGrid" class="btn-sm btn-green">Simpan Hadir</button>
+        </div>
+        <div id="gridKelasArea" class="grid-kelas"></div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: BELUM ABSEN -->
+  <!-- MODAL 2: DATA (Master, Daftar Wajah, Download Rekap, Backup) -->
+  <div id="modalData" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Kelola DATA & Rekap</h3>
+        <button class="close-btn" data-close="modalData">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="section-box">
+          <label class="label-sm">1. Import Data Master CSV (NISN,NAMA,KELAS)</label>
+          <input type="file" id="csvInput" accept=".csv" class="input-sm" />
+        </div>
+
+        <div class="section-box">
+          <label class="label-sm">2. Download Rekap & Backup Wajah</label>
+          <div class="modal-actions">
+            <button id="btnExportCsv" class="btn-sm btn-green">Download CSV</button>
+            <button id="btnBackupJson" class="btn-sm btn-blue">Backup (.json)</button>
+            <label class="btn-sm btn-blue" style="text-align:center; cursor:pointer;">
+              Restore
+              <input type="file" id="restoreJsonInput" accept=".json" hidden />
+            </label>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <label class="label-sm">3. Tambah Siswa Manual & Daftar Wajah</label>
+          <form id="formAddSiswa" class="form-inline">
+            <input type="text" id="inputNisn" placeholder="NISN" required />
+            <input type="text" id="inputNama" placeholder="Nama" required />
+            <input type="text" id="inputKelas" placeholder="Kelas" required />
+            <button type="submit" class="btn-sm btn-green">+ Tambah</button>
+          </form>
+          <div id="listSiswaData" class="list-area"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: BELUM ABSEN -->
   <div id="modalBelum" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -117,7 +157,7 @@
     </div>
   </div>
 
-  <!-- MODAL: REKAP & BACKUP -->
+  <!-- MODAL 4: REKAP HARI INI -->
   <div id="modalRekap" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -126,15 +166,8 @@
       </div>
       <div class="modal-body">
         <div class="modal-actions">
-          <button id="btnExportCsv" class="btn-sm btn-green">Download CSV</button>
+          <button id="btnExportCsv2" class="btn-sm btn-green">Download CSV</button>
           <button id="btnClearAbsen" class="btn-sm btn-red">Reset Hari Ini</button>
-        </div>
-        <div class="modal-actions">
-          <button id="btnBackupJson" class="btn-sm btn-blue">Backup Wajah (.json)</button>
-          <label class="btn-sm btn-blue" style="text-align:center; cursor:pointer;">
-            Restore (.json)
-            <input type="file" id="restoreJsonInput" accept=".json" hidden />
-          </label>
         </div>
         <div id="listRekap" class="list-area"></div>
       </div>
