@@ -36,7 +36,7 @@
       <div class="form-group col-kelas">
         <label for="selectKelasHome">Kelas:</label>
         <select id="selectKelasHome" class="select-box">
-          <option value="SEMUA">SEMUA</option>
+          <option value="">(Kosong)</option>
         </select>
       </div>
     </div>
@@ -136,7 +136,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: DATA (Master, Bulk Foto, Daftar Wajah, Download Excel, Backup, Hapus Cache) -->
+  <!-- MODAL 2: DATA -->
   <div id="modalData" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -159,9 +159,12 @@
         </div>
 
         <div class="section-box">
-          <label class="label-sm">3. Download Rekap Excel & Backup Wajah</label>
+          <label class="label-sm">3. Rekap Excel, Lihat Rekapan & Backup Wajah</label>
           <div class="modal-actions">
+            <button id="btnLihatRekapan" class="btn-sm btn-amber">Lihat Rekapan</button>
             <button id="btnExportExcel" class="btn-sm btn-green">Download Excel (.xlsx)</button>
+          </div>
+          <div class="modal-actions" style="margin-bottom:0;">
             <button id="btnBackupJson" class="btn-sm btn-blue">Backup (.json)</button>
             <label class="btn-sm btn-blue" style="text-align:center; cursor:pointer;">
               Restore
@@ -179,14 +182,23 @@
         </div>
 
         <div class="section-box">
-          <label class="label-sm">5. Tambah Siswa Manual & Kelola Data/Wajah</label>
-          <form id="formAddSiswa" class="form-inline">
+          <label class="label-sm">5. Tambah Siswa Manual</label>
+          <form id="formAddSiswa" class="form-inline" style="margin-bottom:0;">
             <input type="text" id="inputNisn" placeholder="NISN" required />
             <input type="text" id="inputNama" placeholder="Nama" required />
             <input type="text" id="inputKelas" placeholder="Kelas" required />
             <button type="submit" class="btn-sm btn-green">+ Tambah</button>
           </form>
-          <div id="listSiswaData" class="list-area"></div>
+        </div>
+
+        <div class="section-box">
+          <label class="label-sm">6. Lihat dan Edit Data</label>
+          <select id="selectKelasData" class="manual-select" style="margin-bottom:8px;">
+            <option value="">-- Pilih Kelas --</option>
+          </select>
+          <div id="listSiswaData" class="list-area">
+            <small style="color:#64748b;">Pilih kelas terlebih dahulu untuk melihat data siswa.</small>
+          </div>
         </div>
       </div>
     </div>
@@ -280,6 +292,38 @@
           <select id="editAbsenStatus" class="manual-select"></select>
           <button type="submit" class="btn-save-all" style="margin-top:14px;">UPDATE STATUS</button>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: LIHAT REKAPAN (TABEL ALA EXCEL) -->
+  <div id="modalLihatRekapan" class="modal hidden">
+    <div class="modal-content modal-excel-box">
+      <div class="modal-header">
+        <h3>Lihat Rekapan (Tabel)</h3>
+        <button class="close-btn" data-close="modalLihatRekapan">×</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; overflow:hidden;">
+        <div class="form-row-2" style="margin-bottom:10px;">
+          <div style="flex:1;">
+            <label class="label-sm">Kelas:</label>
+            <select id="selectKelasRekapan" class="manual-select"></select>
+          </div>
+          <div style="flex:1.2;">
+            <label class="label-sm">Kegiatan:</label>
+            <select id="selectKegiatanRekapan" class="manual-select">
+              <option value="PIKET HARIAN">PIKET HARIAN</option>
+              <option value="LITERASI">LITERASI</option>
+              <option value="GERTAZ">GERTAZ</option>
+              <option value="MATEMATIKA">MATEMATIKA</option>
+              <option value="SHALAT DZUHUR">SHALAT DZUHUR</option>
+              <option value="SHALAT ASHAR">SHALAT ASHAR</option>
+            </select>
+          </div>
+        </div>
+        <div id="excelTableWrap" class="excel-table-wrap">
+          <small style="color:#64748b; padding:12px; display:block;">Pilih kelas dan kegiatan untuk menampilkan tabel rekapan.</small>
+        </div>
       </div>
     </div>
   </div>
