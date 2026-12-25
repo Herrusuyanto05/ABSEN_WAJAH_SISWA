@@ -664,4 +664,59 @@ canvas#overlay {
   left: 0;
 }
 
+/* =========================================
+   2 TOMBOL SEJAJAR: INPUT MANUAL | KIRIM
+   ========================================= */
+.action-row-2 {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.action-row-2 .btn-half {
+  flex: 1;
+  width: 100%;
+  margin-top: 0;
+  padding: 12px 10px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+}
+
+.kirim-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.countdown-badge {
+  width: 100%;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #b45309;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  border-radius: 999px;
+  padding: 2px 6px;
+}
+
+.btn-kirim {
+  background: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #0369a1;
+}
+
+.btn-kirim:disabled {
+  background: #94a3b8;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+
 .hidden { display: none !important; }
