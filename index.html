@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#00a8ff" />
   <link rel="stylesheet" href="style.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script defer src="script.js"></script>
 </head>
 <body>
@@ -19,17 +20,25 @@
       <div id="statusModel" class="model-status">Memuat model AI...</div>
     </header>
 
-    <!-- Pilih Kegiatan -->
-    <div class="form-group">
-      <label for="selectKegiatan">Pilih Kegiatan:</label>
-      <select id="selectKegiatan" class="select-box">
-        <option value="PIKET HARIAN">PIKET HARIAN</option>
-        <option value="LITERASI">LITERASI</option>
-        <option value="GERTAZ">GERTAZ</option>
-        <option value="MATEMATIKA">MATEMATIKA</option>
-        <option value="SHALAT DZUHUR">SHALAT DZUHUR</option>
-        <option value="SHALAT ASHAR">SHALAT ASHAR</option>
-      </select>
+    <!-- 2 Kolom Sejajar: PILIH KEGIATAN | KELAS -->
+    <div class="form-row-2">
+      <div class="form-group col-kegiatan">
+        <label for="selectKegiatan">Pilih Kegiatan:</label>
+        <select id="selectKegiatan" class="select-box">
+          <option value="PIKET HARIAN">PIKET HARIAN</option>
+          <option value="LITERASI">LITERASI</option>
+          <option value="GERTAZ">GERTAZ</option>
+          <option value="MATEMATIKA">MATEMATIKA</option>
+          <option value="SHALAT DZUHUR">SHALAT DZUHUR</option>
+          <option value="SHALAT ASHAR">SHALAT ASHAR</option>
+        </select>
+      </div>
+      <div class="form-group col-kelas">
+        <label for="selectKelasHome">Kelas:</label>
+        <select id="selectKelasHome" class="select-box">
+          <option value="SEMUA">SEMUA</option>
+        </select>
+      </div>
     </div>
 
     <!-- Kotak Scanner Wajah -->
@@ -84,7 +93,7 @@
     <button id="btnRekap" class="fab fab-right">Rekap (<span id="countRekap">0</span>)</button>
   </div>
 
-  <!-- MODAL 1: INPUT ABSEN MANUAL (TABEL GRID) PERSIS GAMBAR 2 -->
+  <!-- MODAL 1: INPUT ABSEN MANUAL (TABEL GRID) -->
   <div id="modalManual" class="modal hidden">
     <div class="modal-content modal-manual-box">
       <div class="modal-header-clean">
@@ -127,7 +136,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: DATA (Master, Bulk Foto, Daftar Wajah, Download Rekap, Backup, Hapus Cache) -->
+  <!-- MODAL 2: DATA (Master, Bulk Foto, Daftar Wajah, Download Excel, Backup, Hapus Cache) -->
   <div id="modalData" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -136,7 +145,7 @@
       </div>
       <div class="modal-body">
         <div class="section-box">
-          <label class="label-sm">1. Import Data Master CSV (NISN,NAMA,KELAS)</label>
+          <label class="label-sm">1. Import Data Master CSV (NISN,NAMA,KELAS[,L/P,AGAMA])</label>
           <input type="file" id="csvInput" accept=".csv" class="input-sm" />
         </div>
 
@@ -150,9 +159,9 @@
         </div>
 
         <div class="section-box">
-          <label class="label-sm">3. Download Rekap & Backup Wajah</label>
+          <label class="label-sm">3. Download Rekap Excel & Backup Wajah</label>
           <div class="modal-actions">
-            <button id="btnExportCsv" class="btn-sm btn-green">Download CSV</button>
+            <button id="btnExportExcel" class="btn-sm btn-green">Download Excel (.xlsx)</button>
             <button id="btnBackupJson" class="btn-sm btn-blue">Backup (.json)</button>
             <label class="btn-sm btn-blue" style="text-align:center; cursor:pointer;">
               Restore
@@ -170,7 +179,7 @@
         </div>
 
         <div class="section-box">
-          <label class="label-sm">5. Tambah Siswa Manual & Daftar Wajah (Satu-Satu)</label>
+          <label class="label-sm">5. Tambah Siswa Manual & Kelola Data/Wajah</label>
           <form id="formAddSiswa" class="form-inline">
             <input type="text" id="inputNisn" placeholder="NISN" required />
             <input type="text" id="inputNama" placeholder="Nama" required />
@@ -205,10 +214,72 @@
       </div>
       <div class="modal-body">
         <div class="modal-actions">
-          <button id="btnExportCsv2" class="btn-sm btn-green">Download CSV</button>
+          <button id="btnExportExcel2" class="btn-sm btn-green">Download Excel (.xlsx)</button>
           <button id="btnClearAbsen" class="btn-sm btn-red">Reset Hari Ini</button>
         </div>
         <div id="listRekap" class="list-area"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: EDIT DATA SISWA (NAMA, KELAS, L/P, AGAMA) -->
+  <div id="modalEditSiswa" class="modal hidden">
+    <div class="modal-content" style="max-width:380px;">
+      <div class="modal-header">
+        <h3>Edit Data Siswa</h3>
+        <button class="close-btn" data-close="modalEditSiswa">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="formEditSiswa" class="edit-form">
+          <input type="hidden" id="editSiswaNisn" />
+          <label class="label-sm">NISN</label>
+          <input type="text" id="editSiswaNisnShow" class="manual-select" disabled />
+
+          <label class="label-sm" style="margin-top:8px;">Nama Lengkap</label>
+          <input type="text" id="editSiswaNama" class="manual-select" required />
+
+          <label class="label-sm" style="margin-top:8px;">Kelas</label>
+          <input type="text" id="editSiswaKelas" class="manual-select" required />
+
+          <label class="label-sm" style="margin-top:8px;">Jenis Kelamin (L/P)</label>
+          <select id="editSiswaJk" class="manual-select">
+            <option value="">(Kosong)</option>
+            <option value="L">L</option>
+            <option value="P">P</option>
+          </select>
+
+          <label class="label-sm" style="margin-top:8px;">Agama</label>
+          <select id="editSiswaAgama" class="manual-select">
+            <option value="">(Kosong)</option>
+            <option value="ISLAM">ISLAM</option>
+            <option value="KRISTEN">KRISTEN</option>
+            <option value="KATOLIK">KATOLIK</option>
+            <option value="HINDU">HINDU</option>
+            <option value="BUDDHA">BUDDHA</option>
+            <option value="KONGHUCU">KONGHUCU</option>
+          </select>
+
+          <button type="submit" class="btn-save-all" style="margin-top:14px;">SIMPAN PERUBAHAN</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: EDIT STATUS ABSEN -->
+  <div id="modalEditAbsen" class="modal hidden">
+    <div class="modal-content" style="max-width:380px;">
+      <div class="modal-header">
+        <h3>Edit Status Absen</h3>
+        <button class="close-btn" data-close="modalEditAbsen">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="formEditAbsen" class="edit-form">
+          <input type="hidden" id="editAbsenIndex" />
+          <div id="editAbsenInfo" style="font-weight:700; color:#0f172a; margin-bottom:10px; font-size:0.9rem;"></div>
+          <label class="label-sm">Ubah Status Kehadiran:</label>
+          <select id="editAbsenStatus" class="manual-select"></select>
+          <button type="submit" class="btn-save-all" style="margin-top:14px;">UPDATE STATUS</button>
+        </form>
       </div>
     </div>
   </div>
