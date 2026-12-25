@@ -9,7 +9,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: #00a8ff;
   min-height: 100vh;
-  padding: 12px 12px 86px 12px;
+  padding: 12px 12px 90px 12px;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -223,28 +223,45 @@ canvas#overlay {
   line-height: 1.4;
 }
 
-/* Floating Action Buttons */
-.fab {
+/* 3 Tombol Melayang Bawah: Belum | DATA | Rekap */
+.fab-bar {
   position: fixed;
-  bottom: 16px;
-  padding: 12px 22px;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 20px);
+  max-width: 440px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  z-index: 40;
+}
+
+.fab {
+  flex: 1;
+  padding: 12px 10px;
   border-radius: 999px;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   font-weight: 800;
   color: #ffffff;
   border: 2px solid #ffd60a;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
   cursor: pointer;
-  z-index: 40;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .fab-left {
-  left: 14px;
   background-color: #0066cc;
 }
 
+.fab-center {
+  background-color: #14532d;
+  color: #bbf7d0;
+}
+
 .fab-right {
-  right: 14px;
   background-color: #e60023;
 }
 
@@ -256,14 +273,14 @@ canvas#overlay {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 16px;
+  padding: 12px;
   z-index: 60;
 }
 
 .modal-content {
   width: 100%;
-  max-width: 440px;
-  max-height: 85vh;
+  max-width: 460px;
+  max-height: 88vh;
   background-color: #ffffff;
   border-radius: 16px;
   border: 3px solid #ffd60a;
@@ -316,6 +333,16 @@ canvas#overlay {
   margin-bottom: 6px;
 }
 
+.select-sm {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #16a34a;
+  font-size: 0.9rem;
+  font-weight: 700;
+  background-color: #fff;
+}
+
 .input-sm {
   width: 100%;
   font-size: 0.85rem;
@@ -325,12 +352,12 @@ canvas#overlay {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .form-inline input {
   flex: 1;
-  min-width: 90px;
+  min-width: 85px;
   padding: 8px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
@@ -345,10 +372,10 @@ canvas#overlay {
 
 .btn-sm {
   flex: 1;
-  padding: 8px 10px;
+  padding: 9px 10px;
   border: none;
   border-radius: 8px;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: #fff;
   cursor: pointer;
@@ -357,6 +384,62 @@ canvas#overlay {
 .btn-green { background-color: #16a34a; }
 .btn-blue { background-color: #0284c7; }
 .btn-red { background-color: #dc2626; }
+
+/* Tabel Grid Kelas (Input Manual) */
+.grid-kelas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.grid-card {
+  border: 2px solid #cbd5e1;
+  background-color: #ffffff;
+  border-radius: 10px;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.grid-card input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #16a34a;
+  flex-shrink: 0;
+}
+
+.grid-card .grid-info {
+  overflow: hidden;
+}
+
+.grid-card .grid-info strong {
+  display: block;
+  font-size: 0.8rem;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.grid-card .grid-info small {
+  font-size: 0.7rem;
+  color: #475569;
+}
+
+/* Status HADIR = Hijau */
+.grid-card.hadir {
+  background-color: #bbf7d0;
+  border-color: #16a34a;
+}
+
+.grid-card.hadir .grid-info small {
+  color: #14532d;
+  font-weight: 700;
+}
 
 .list-area {
   display: flex;
@@ -378,12 +461,12 @@ canvas#overlay {
 
 .list-item strong {
   display: block;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: #0f172a;
 }
 
 .list-item small {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: #475569;
 }
 
