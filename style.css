@@ -611,4 +611,57 @@ canvas#overlay {
   color: #475569;
 }
 
+/* Modal & Tabel Rekapan Ala Excel */
+.modal-excel-box {
+  max-width: 96vw;
+  width: 100%;
+  max-height: 90vh;
+}
+
+.excel-table-wrap {
+  flex: 1;
+  overflow: auto;
+  border: 1.5px solid #94a3b8;
+  border-radius: 8px;
+  background-color: #ffffff;
+}
+
+.excel-table {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-size: 0.78rem;
+}
+
+.excel-table th,
+.excel-table td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.excel-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: #14532d;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.excel-table td.col-nama-left {
+  text-align: left;
+  font-weight: 600;
+  position: sticky;
+  left: 0;
+  background-color: #f8fafc;
+  z-index: 1;
+}
+
+.excel-table thead th.col-nama-left {
+  z-index: 3;
+  left: 0;
+}
+
 .hidden { display: none !important; }
