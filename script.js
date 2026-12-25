@@ -32,6 +32,85 @@ if ('serviceWorker' in navigator) {
 }
 
 // =========================================
+// 1B. CUSTOM POP-UP CANTIK (PENGGANTI ALERT & CONFIRM)
+// =========================================
+function injectPopupStyles() {
+  if (document.getElementById('customPopupStyle')) return;
+  const style = document.createElement('style');
+  style.id = 'customPopupStyle';
+  style.textContent = `
+    .cp-overlay {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px); display: flex; align-items: center;
+      justify-content: center; z-index: 99999; padding: 16px;
+      animation: cpFadeIn 0.2s ease;
+    }
+    .cp-box {
+      background: #ffffff; border-radius: 20px; width: 100%; max-width: 340px;
+      padding: 22px 20px 18px; text-align: center;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.22);
+      animation: cpPop 0.22s cubic-bezier(.2,.9,.3,1.2);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .cp-icon {
+      width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px; font-weight: 800; color: #fff;
+    }
+    .cp-icon.info { background: linear-gradient(135deg, #0ea5e9, #2563eb); }
+    .cp-icon.success { background: linear-gradient(135deg, #22c55e, #16a34a); }
+    .cp-icon.warn { background: linear-gradient(135deg, #f43f5e, #dc2626); }
+    .cp-title {
+      font-size: 1.08rem; font-weight: 800; color: #0f172a; margin: 0 0 8px;
+    }
+    .cp-msg {
+      font-size: 0.9rem; color: #475569; line-height: 1.48;
+      margin: 0 0 18px; white-space: pre-line; text-align: center;
+    }
+    .cp-btns { display: flex; gap: 10px; justify-content: center; }
+    .cp-btn {
+      flex: 1; border: none; border-radius: 12px; padding: 11px 14px;
+      font-size: 0.9rem; font-weight: 700; color: #fff; cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .cp-btn:active { transform: scale(0.96); }
+    .cp-btn-blue { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+    .cp-btn-red { background: linear-gradient(135deg, #ef4444, #dc2626); }
+    @keyframes cpFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes cpPop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  `;
+  document.head.appendChild(style);
+}
+
+function showPopup({ title = 'Informasi', message = '', type = 'info', okText = 'Oke', cancelText = null }) {
+  injectPopupStyles();
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'cp-overlay';
+    const iconSymbol = type === 'success' ? '✓' : (type === 'warn' ? '!' : 'ℹ');
+
+    overlay.innerHTML = `
+      <div class="cp-box">
+        <div class="cp-icon ${type}">${iconSymbol}</div>
+        <h3 class="cp-title">${title}</h3>
+        <p class="cp-msg">${message}</p>
+        <div class="cp-btns">
+          ${cancelText ? `<button type="button" class="cp-btn cp-btn-red" data-act="cancel">${cancelText}</button>` : ''}
+          <button type="button" class="cp-btn cp-btn-blue" data-act="ok">${okText}</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const close = (val) => { overlay.remove(); resolve(val); };
+
+    overlay.querySelector('[data-act="ok"]').addEventListener('click', () => close(true));
+    const btnCancel = overlay.querySelector('[data-act="cancel"]');
+    if (btnCancel) btnCancel.addEventListener('click', () => close(false));
+  });
+}
+
+// =========================================
 // 2. INDEXEDDB (DATA MASTER & WAJAH)
 // =========================================
 function openDB() {
@@ -267,14 +346,26 @@ async function kirimKeSheets(isAuto = false) {
   const list = getAbsenHariIni();
 
   if (list.length === 0) {
-    if (!isAuto) alert('Belum ada data absen hari ini untuk dikirim.');
+    if (!isAuto) {
+      await showPopup({
+        title: 'Belum Ada Data',
+        message: 'Belum ada data absen hari ini untuk dikirim.',
+        type: 'info',
+        okText: 'Oke'
+      });
+    }
     return;
   }
 
   if (!isAuto) {
-    if (!confirm(`Kirim ${list.length} data absen hari ini ke Google Sheets (HASIL ABSEN)?\n\nData yang sudah ada tidak akan ganda.`)) {
-      return;
-    }
+    const jadiKirim = await showPopup({
+      title: 'Kirim ke Google Sheets?',
+      message: `Kirim ${list.length} data absen hari ini ke Google Sheets (HASIL ABSEN)?\n\nData yang sudah ada tidak akan ganda.`,
+      type: 'info',
+      okText: 'Kirim',
+      cancelText: 'Batal'
+    });
+    if (!jadiKirim) return;
   }
 
   stopAutoSendTimer();
@@ -325,12 +416,22 @@ async function kirimKeSheets(isAuto = false) {
     }
     setStatus('Hasil absen berhasil dikirim ke Google Sheets ✓');
     if (!isAuto) {
-      alert('Selesai dikirim ke Google Sheets!\n\n' + laporan.join('\n'));
+      await showPopup({
+        title: 'Berhasil Dikirim!',
+        message: laporan.join('\n'),
+        type: 'success',
+        okText: 'Oke'
+      });
     }
   } catch (err) {
     setStatus('Gagal kirim ke Sheets (cek koneksi internet).', true);
     if (!isAuto) {
-      alert('Gagal mengirim ke Sheets. Pastikan ada koneksi internet.\nDetail: ' + err.message);
+      await showPopup({
+        title: 'Gagal Mengirim',
+        message: 'Pastikan ada koneksi internet.\nDetail: ' + err.message,
+        type: 'warn',
+        okText: 'Tutup'
+      });
     }
   } finally {
     isSendingSheets = false;
@@ -410,7 +511,12 @@ async function loadCameraList() {
 
 async function startCamera() {
   if (!modelLoaded) {
-    alert('Model AI masih dimuat, tunggu sebentar ya.');
+    await showPopup({
+      title: 'Tunggu Sebentar',
+      message: 'Model AI masih dimuat, tunggu sebentar ya.',
+      type: 'info',
+      okText: 'Oke'
+    });
     return;
   }
 
@@ -443,7 +549,12 @@ async function startCamera() {
       startScanning();
     };
   } catch (err) {
-    alert('Tidak bisa mengakses kamera: ' + err.message);
+    await showPopup({
+      title: 'Kamera Tidak Dapat Diakses',
+      message: err.message,
+      type: 'warn',
+      okText: 'Tutup'
+    });
   }
 }
 
@@ -531,7 +642,12 @@ function startScanning() {
 
 async function scanFromFile(file) {
   if (!modelLoaded) {
-    alert('Model AI belum siap, tunggu sebentar.');
+    await showPopup({
+      title: 'Tunggu Sebentar',
+      message: 'Model AI belum siap, tunggu sebentar.',
+      type: 'info',
+      okText: 'Oke'
+    });
     return;
   }
 
@@ -567,7 +683,12 @@ async function scanFromFile(file) {
       catatAbsen(siswa, 'HADIR');
     }
   } catch (err) {
-    alert('Gagal memproses gambar: ' + err.message);
+    await showPopup({
+      title: 'Gagal Memproses Gambar',
+      message: err.message,
+      type: 'warn',
+      okText: 'Tutup'
+    });
   }
 }
 
@@ -823,7 +944,14 @@ async function renderSiswaData() {
   container.querySelectorAll('[data-del]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const nisn = btn.getAttribute('data-del');
-      if (confirm(`Hapus siswa NISN ${nisn}?`)) {
+      const yakin = await showPopup({
+        title: 'Hapus Siswa?',
+        message: `Hapus siswa dengan NISN ${nisn} dari aplikasi?`,
+        type: 'warn',
+        okText: 'Hapus',
+        cancelText: 'Batal'
+      });
+      if (yakin) {
         await deleteSiswa(nisn);
         await populateKelasHomeDropdown();
         await populateKelasDataDropdown();
@@ -1097,7 +1225,12 @@ async function renderTabelRekapanPopup() {
 
 async function downloadExcelRekap() {
   if (typeof XLSX === 'undefined') {
-    alert('Library Excel (SheetJS) belum selesai dimuat. Pastikan ada koneksi internet saat membuka halaman.');
+    await showPopup({
+      title: 'Excel Belum Siap',
+      message: 'Library Excel (SheetJS) belum selesai dimuat. Pastikan ada koneksi internet saat membuka halaman.',
+      type: 'warn',
+      okText: 'Tutup'
+    });
     return;
   }
 
@@ -1109,7 +1242,12 @@ async function downloadExcelRekap() {
   const allRecords = getAllAbsenRecords();
 
   if (siswaList.length === 0 && allRecords.length === 0) {
-    alert('Belum ada data siswa maupun absen untuk diekspor.');
+    await showPopup({
+      title: 'Belum Ada Data',
+      message: 'Belum ada data siswa maupun absen untuk diekspor.',
+      type: 'info',
+      okText: 'Oke'
+    });
     return;
   }
 
@@ -1236,9 +1374,14 @@ async function downloadExcelRekap() {
 // 12. HAPUS CACHE & MUAT ULANG (DATA AMAN)
 // =========================================
 async function clearAppCacheAndReload() {
-  if (!confirm('Hapus cache tampilan dan muat ulang aplikasi versi terbaru?\n\nData siswa, foto wajah, dan rekap absen TIDAK akan terhapus.')) {
-    return;
-  }
+  const yakin = await showPopup({
+    title: 'Hapus Cache Aplikasi?',
+    message: 'Muat ulang aplikasi versi terbaru?\n\nData siswa, foto wajah, dan rekap absen TIDAK akan terhapus.',
+    type: 'info',
+    okText: 'Muat Ulang',
+    cancelText: 'Batal'
+  });
+  if (!yakin) return;
 
   try {
     if ('caches' in window) {
@@ -1288,8 +1431,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  document.getElementById('btnInfo').addEventListener('click', () => {
-    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Pilih Kegiatan & Kelas di halaman awal.\n• Tombol KIRIM: Kirim hasil absen hari ini ke Google Sheets (HASIL ABSEN) dengan jam asli scan dan urut dari awal ke akhir. Otomatis kirim 10 menit setelah Stop Scanning.\n• Tombol DATA: Import CSV, Bulk Foto, Lihat Rekapan, Download Excel 7 Sheet, Backup/Restore Wajah (.json), Hapus Cache & Edit Data per kelas.\n• Tombol INPUT MANUAL: Tabel Grid (hanya mengisi yang belum absen; siswa sudah absen & non-muslim terkunci).\n• Tombol Rekap: Pilih kelas/cari nama lalu klik Edit untuk mengubah status & jam siswa.');
+  document.getElementById('btnInfo').addEventListener('click', async () => {
+    await showPopup({
+      title: 'Panduan Aplikasi',
+      message: '• Pilih Kegiatan & Kelas di halaman awal.\n• KIRIM: Kirim hasil absen hari ini ke Google Sheets (urut dari awal ke akhir sesuai jam asli). Otomatis kirim 10 menit setelah Stop Scanning.\n• DATA: Import CSV, Bulk Foto, Lihat Rekapan, Download Excel, Backup/Restore, Hapus Cache & Edit Data.\n• INPUT MANUAL: Tabel Grid (siswa sudah absen & non-muslim terkunci).\n• Rekap: Pilih kelas/cari nama lalu klik Edit.',
+      type: 'info',
+      okText: 'Mengerti'
+    });
   });
 
   document.getElementById('btnClearCache').addEventListener('click', clearAppCacheAndReload);
@@ -1314,7 +1462,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btnSaveGrid').addEventListener('click', async () => {
     const checkedRadios = Array.from(document.querySelectorAll('#tbodyManualGrid input[type="radio"]:checked:not(:disabled)'));
     if (checkedRadios.length === 0) {
-      alert('Pilih status kehadiran untuk siswa yang belum absen terlebih dahulu.');
+      await showPopup({
+        title: 'Belum Ada Pilihan',
+        message: 'Pilih status kehadiran untuk siswa yang belum absen terlebih dahulu.',
+        type: 'info',
+        okText: 'Oke'
+      });
       return;
     }
 
@@ -1334,7 +1487,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     await renderManualTable(document.getElementById('selectKelasGrid').value);
     await updateCounters();
     setStatus(`Input manual selesai: ${count} siswa baru (${kegiatan}) disimpan.`);
-    alert(`Berhasil menyimpan ${count} data absen baru untuk ${kegiatan}!`);
+    await showPopup({
+      title: 'Berhasil Disimpan!',
+      message: `${count} data absen baru untuk ${kegiatan} berhasil disimpan.`,
+      type: 'success',
+      okText: 'Oke'
+    });
   });
 
   // Buka Modal DATA
@@ -1413,7 +1571,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     await populateKelasDataDropdown();
     await renderSiswaData();
     await updateCounters();
-    alert(`Data ${siswa.nama} berhasil diperbarui!`);
+    await showPopup({
+      title: 'Data Diperbarui!',
+      message: `Data ${siswa.nama} berhasil diperbarui.`,
+      type: 'success',
+      okText: 'Oke'
+    });
   });
 
   // Submit Edit Status Absen (Hanya siswa yg diedit yg berubah status & jamnya)
@@ -1451,7 +1614,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('selectKelasData').value = kelas;
     await renderSiswaData();
     await updateCounters();
-    alert(`Siswa ${nama} (${kelas}) berhasil ditambahkan!`);
+    await showPopup({
+      title: 'Berhasil Ditambahkan!',
+      message: `Siswa ${nama} (${kelas}) berhasil ditambahkan.`,
+      type: 'success',
+      okText: 'Oke'
+    });
   });
 
   // Import CSV Fleksibel
@@ -1490,7 +1658,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     await populateKelasDataDropdown();
     await renderSiswaData();
     await updateCounters();
-    alert(`Berhasil mengimport ${count} data siswa.`);
+    await showPopup({
+      title: 'Import CSV Selesai!',
+      message: `Berhasil mengimport ${count} data siswa.`,
+      type: 'success',
+      okText: 'Oke'
+    });
     e.target.value = '';
   });
 
@@ -1499,7 +1672,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const file = e.target.files[0];
     if (!file || !targetNisnForPhoto) return;
     if (!modelLoaded) {
-      alert('Model AI belum selesai dimuat.');
+      await showPopup({
+        title: 'Tunggu Sebentar',
+        message: 'Model AI belum selesai dimuat.',
+        type: 'info',
+        okText: 'Oke'
+      });
       return;
     }
 
@@ -1511,7 +1689,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         .withFaceDescriptor();
 
       if (!detection) {
-        alert('Wajah tidak terdeteksi di foto. Gunakan foto menghadap depan dengan cahaya cukup.');
+        await showPopup({
+          title: 'Wajah Tidak Terdeteksi',
+          message: 'Gunakan foto menghadap depan dengan cahaya yang cukup.',
+          type: 'warn',
+          okText: 'Tutup'
+        });
         return;
       }
 
@@ -1522,10 +1705,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         await saveSiswa(siswa);
         await renderSiswaData();
         await rebuildFaceMatcher();
-        alert(`Wajah ${siswa.nama} berhasil didaftarkan!`);
+        await showPopup({
+          title: 'Wajah Terdaftar!',
+          message: `Wajah ${siswa.nama} berhasil didaftarkan.`,
+          type: 'success',
+          okText: 'Oke'
+        });
       }
     } catch (err) {
-      alert('Gagal memproses foto: ' + err.message);
+      await showPopup({
+        title: 'Gagal Memproses Foto',
+        message: err.message,
+        type: 'warn',
+        okText: 'Tutup'
+      });
     } finally {
       e.target.value = '';
       targetNisnForPhoto = null;
@@ -1538,7 +1731,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (files.length === 0) return;
 
     if (!modelLoaded) {
-      alert('Model AI belum selesai dimuat, tunggu sebentar ya.');
+      await showPopup({
+        title: 'Tunggu Sebentar',
+        message: 'Model AI belum selesai dimuat, tunggu sebentar ya.',
+        type: 'info',
+        okText: 'Oke'
+      });
       e.target.value = '';
       return;
     }
@@ -1575,7 +1773,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     await renderSiswaData();
     await rebuildFaceMatcher();
     statusEl.textContent = `Selesai! Berhasil: ${berhasil} | Gagal deteksi: ${gagal} | NISN tidak ditemukan: ${tidakCocok}`;
-    alert(`Proses selesai!\n\n✓ Berhasil: ${berhasil}\n✗ Gagal deteksi wajah: ${gagal}\n? NISN tidak cocok: ${tidakCocok}`);
+    await showPopup({
+      title: 'Proses Foto Selesai!',
+      message: `✓ Berhasil: ${berhasil}\n✗ Gagal deteksi wajah: ${gagal}\n? NISN tidak cocok: ${tidakCocok}`,
+      type: 'success',
+      okText: 'Oke'
+    });
     e.target.value = '';
   });
 
@@ -1584,8 +1787,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btnExportExcel2').addEventListener('click', downloadExcelRekap);
 
   // Reset hari ini
-  document.getElementById('btnClearAbsen').addEventListener('click', () => {
-    if (confirm('Yakin hapus semua rekap absen hari ini?')) {
+  document.getElementById('btnClearAbsen').addEventListener('click', async () => {
+    const yakin = await showPopup({
+      title: 'Hapus Rekap Hari Ini?',
+      message: 'Yakin hapus semua rekap absen hari ini di HP?',
+      type: 'warn',
+      okText: 'Hapus',
+      cancelText: 'Batal'
+    });
+    if (yakin) {
       saveAbsenHariIni([]);
       stopAutoSendTimer();
       renderRekap();
@@ -1620,9 +1830,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       await renderSiswaData();
       await rebuildFaceMatcher();
       await updateCounters();
-      alert(`Berhasil restore ${list.length} data siswa & wajah.`);
+      await showPopup({
+        title: 'Restore Berhasil!',
+        message: `Berhasil restore ${list.length} data siswa & wajah.`,
+        type: 'success',
+        okText: 'Oke'
+      });
     } catch (err) {
-      alert('File JSON tidak valid.');
+      await showPopup({
+        title: 'File Tidak Valid',
+        message: 'Pastikan file yang dipilih adalah file backup JSON yang benar.',
+        type: 'warn',
+        okText: 'Tutup'
+      });
     } finally {
       e.target.value = '';
     }
