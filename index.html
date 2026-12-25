@@ -3,108 +3,145 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Absen Wajah Siswa</title>
+  <title>ABSENSI DIGITAL - PAK HERRU SUYANTO, S.Pd</title>
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#39ff14" />
+  <meta name="theme-color" content="#00a8ff" />
   <link rel="stylesheet" href="style.css" />
-  <!-- Library face-api.js -->
   <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script defer src="script.js"></script>
 </head>
 <body>
-  <!-- Header -->
-  <header class="app-header">
-    <h1>ABSEN WAJAH</h1>
-    <p id="statusModel" class="status-badge">Memuat model AI...</p>
-  </header>
+  <div class="main-card">
+    <!-- Header -->
+    <header class="app-header">
+      <h1>ABSENSI DIGITAL</h1>
+      <h2>PAK HERRU SUYANTO, S.Pd</h2>
+      <div id="statusModel" class="model-status">Memuat model AI...</div>
+    </header>
 
-  <!-- Konten Utama -->
-  <main class="app-main">
-    <!-- TAB 1: SCAN WAJAH -->
-    <section id="tab-scan" class="tab-content active">
-      <div class="camera-wrapper">
+    <!-- Pilih Kegiatan -->
+    <div class="form-group">
+      <label for="selectKegiatan">Pilih Kegiatan:</label>
+      <select id="selectKegiatan" class="select-box">
+        <option value="PIKET HARIAN">PIKET HARIAN</option>
+        <option value="LITERASI">LITERASI</option>
+        <option value="GERTAZ">GERTAZ</option>
+        <option value="MATEMATIKA">MATEMATIKA</option>
+        <option value="SHALAT DZUHUR">SHALAT DZUHUR</option>
+        <option value="SHALAT ASHAR">SHALAT ASHAR</option>
+      </select>
+    </div>
+
+    <!-- Kotak Scanner Wajah -->
+    <div class="scanner-box">
+      <button id="btnInfo" class="info-icon" title="Info & Pengaturan">i</button>
+
+      <div id="cameraPlaceholder" class="camera-placeholder">
+        <div class="face-icon">🧑</div>
+      </div>
+
+      <div id="cameraContainer" class="camera-container hidden">
         <video id="video" autoplay muted playsinline></video>
         <canvas id="overlay"></canvas>
-        <div id="scanFeedback" class="scan-feedback hidden"></div>
       </div>
 
-      <div class="controls-row">
-        <button id="btnStartCam" class="btn btn-primary">Mulai Kamera</button>
-        <button id="btnSwitchCam" class="btn btn-secondary">Ganti Kamera</button>
+      <select id="cameraSelect" class="camera-select">
+        <option value="">Memuat daftar kamera...</option>
+      </select>
+
+      <div class="scan-btn-group">
+        <button id="btnStartScan" class="btn-outline">Start Scanning</button>
+        <button id="btnStopScan" class="btn-stop hidden">Stop Scanning</button>
       </div>
 
-      <div class="card last-scan-card">
-        <h3>Hasil Scan Terakhir</h3>
-        <div id="lastScanInfo">Belum ada scan hari ini.</div>
-      </div>
-    </section>
+      <label class="scan-file-link">
+        Scan an Image File
+        <input type="file" id="scanFileInput" accept="image/*" hidden />
+      </label>
+    </div>
 
-    <!-- TAB 2: DATA MASTER & WAJAH -->
-    <section id="tab-data" class="tab-content">
-      <div class="card">
-        <h3>1. Import Data Master (CSV)</h3>
-        <p class="hint">Format kolom: <b>NISN,NAMA,KELAS</b></p>
-        <input type="file" id="csvInput" accept=".csv" class="file-input" />
-      </div>
+    <!-- Kotak Status / Feedback -->
+    <div id="statusBar" class="status-bar">
+      Pilih kegiatan, lalu scan wajah siswa
+    </div>
 
-      <div class="card">
-        <h3>2. Tambah Siswa Manual</h3>
-        <form id="formAddSiswa" class="form-stack">
-          <input type="text" id="inputNisn" placeholder="NISN" required />
-          <input type="text" id="inputNama" placeholder="Nama Lengkap" required />
-          <input type="text" id="inputKelas" placeholder="Kelas (mis: XII B2)" required />
-          <button type="submit" class="btn btn-primary">Simpan Siswa</button>
-        </form>
-      </div>
+    <!-- Tombol Input Manual & Data Wajah -->
+    <button id="btnOpenManual" class="btn-dark-green">
+      INPUT MANUAL (Tabel Grid Kelas)
+    </button>
 
-      <div class="card">
-        <h3>Daftar Siswa (<span id="countSiswa">0</span>)</h3>
-        <div id="listSiswa" class="list-container"></div>
-      </div>
-    </section>
+    <!-- Footer -->
+    <footer class="app-footer">
+      <div>©HERRU SUYANTO, S.Pd.</div>
+      <div>ABSEN DIGITAL MODERN 2026</div>
+    </footer>
+  </div>
 
-    <!-- TAB 3: REKAP & BACKUP -->
-    <section id="tab-rekap" class="tab-content">
-      <div class="card">
-        <h3>Rekap Absen Hari Ini (<span id="countAbsen">0</span>)</h3>
-        <div class="controls-row">
-          <button id="btnExportCsv" class="btn btn-primary">Download CSV</button>
-          <button id="btnClearAbsen" class="btn btn-danger">Reset Hari Ini</button>
+  <!-- Tombol Melayang Bawah -->
+  <button id="btnBelum" class="fab fab-left">Belum (<span id="countBelum">0</span>)</button>
+  <button id="btnRekap" class="fab fab-right">Rekap (<span id="countRekap">0</span>)</button>
+
+  <!-- MODAL: INPUT MANUAL & DATA WAJAH -->
+  <div id="modalManual" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Data Siswa & Daftar Wajah</h3>
+        <button class="close-btn" data-close="modalManual">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="section-box">
+          <label class="label-sm">Import Data Master CSV (NISN,NAMA,KELAS)</label>
+          <input type="file" id="csvInput" accept=".csv" class="input-sm" />
         </div>
-        <div id="listAbsen" class="list-container"></div>
+        <form id="formAddSiswa" class="form-inline">
+          <input type="text" id="inputNisn" placeholder="NISN" required />
+          <input type="text" id="inputNama" placeholder="Nama" required />
+          <input type="text" id="inputKelas" placeholder="Kelas" required />
+          <button type="submit" class="btn-sm btn-green">+ Tambah</button>
+        </form>
+        <div id="listSiswa" class="list-area"></div>
       </div>
+    </div>
+  </div>
 
-      <div class="card">
-        <h3>Backup & Restore Data Wajah</h3>
-        <p class="hint">Simpan file <b>.json</b> agar data wajah aman jika ganti HP.</p>
-        <div class="controls-row">
-          <button id="btnBackupJson" class="btn btn-secondary">Backup JSON</button>
-          <label class="btn btn-secondary file-label">
-            Restore JSON
+  <!-- MODAL: BELUM ABSEN -->
+  <div id="modalBelum" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Siswa Belum Absen</h3>
+        <button class="close-btn" data-close="modalBelum">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="listBelum" class="list-area"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REKAP & BACKUP -->
+  <div id="modalRekap" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Rekap Absen Hari Ini</h3>
+        <button class="close-btn" data-close="modalRekap">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-actions">
+          <button id="btnExportCsv" class="btn-sm btn-green">Download CSV</button>
+          <button id="btnClearAbsen" class="btn-sm btn-red">Reset Hari Ini</button>
+        </div>
+        <div class="modal-actions">
+          <button id="btnBackupJson" class="btn-sm btn-blue">Backup Wajah (.json)</button>
+          <label class="btn-sm btn-blue" style="text-align:center; cursor:pointer;">
+            Restore (.json)
             <input type="file" id="restoreJsonInput" accept=".json" hidden />
           </label>
         </div>
+        <div id="listRekap" class="list-area"></div>
       </div>
-    </section>
-  </main>
+    </div>
+  </div>
 
-  <!-- Navigasi Bawah -->
-  <nav class="bottom-nav">
-    <button class="nav-btn active" data-tab="tab-scan">
-      <span>📷</span>
-      <small>Scan</small>
-    </button>
-    <button class="nav-btn" data-tab="tab-data">
-      <span>👤</span>
-      <small>Data</small>
-    </button>
-    <button class="nav-btn" data-tab="tab-rekap">
-      <span>📋</span>
-      <small>Rekap</small>
-    </button>
-  </nav>
-
-  <!-- Input tersembunyi untuk daftar foto wajah per siswa -->
+  <!-- Input Foto untuk Daftar Wajah -->
   <input type="file" id="facePhotoInput" accept="image/*" capture="user" hidden />
 </body>
 </html>
