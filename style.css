@@ -9,7 +9,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: #00a8ff;
   min-height: 100vh;
-  padding: 12px 12px 90px 12px;
+  padding: 12px 12px 92px 12px;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -60,23 +60,36 @@ body {
   color: #bbf7d0;
 }
 
-/* Dropdown Kegiatan */
-.form-group {
+/* 2 Kolom Sejajar: PILIH KEGIATAN | KELAS */
+.form-row-2 {
+  display: flex;
+  gap: 8px;
   margin-bottom: 14px;
+}
+
+.col-kegiatan {
+  flex: 1.7;
+  min-width: 0;
+}
+
+.col-kelas {
+  flex: 1;
+  min-width: 0;
 }
 
 .form-group label {
   display: block;
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   color: #0c1f10;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
+  white-space: nowrap;
 }
 
 .select-box {
   width: 100%;
-  padding: 12px 14px;
-  font-size: 1rem;
+  padding: 11px 10px;
+  font-size: 0.92rem;
   font-weight: 700;
   color: #111827;
   background-color: #ffffff;
@@ -200,6 +213,12 @@ canvas#overlay {
   margin-bottom: 12px;
 }
 
+.status-bar.status-warn {
+  background-color: #fee2e2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
+
 /* Tombol Input Manual */
 .btn-dark-green {
   width: 100%;
@@ -252,18 +271,9 @@ canvas#overlay {
   white-space: nowrap;
 }
 
-.fab-left {
-  background-color: #0066cc;
-}
-
-.fab-center {
-  background-color: #14532d;
-  color: #bbf7d0;
-}
-
-.fab-right {
-  background-color: #e60023;
-}
+.fab-left { background-color: #0066cc; }
+.fab-center { background-color: #14532d; color: #bbf7d0; }
+.fab-right { background-color: #e60023; }
 
 /* Modal Umum */
 .modal {
@@ -298,9 +308,7 @@ canvas#overlay {
   align-items: center;
 }
 
-.modal-header h3 {
-  font-size: 1rem;
-}
+.modal-header h3 { font-size: 1rem; }
 
 .close-btn {
   background: none;
@@ -317,9 +325,7 @@ canvas#overlay {
   flex: 1;
 }
 
-/* ===================================================
-   MODAL INPUT ABSEN MANUAL (TABEL GRID) PERSIS GAMBAR 2
-   =================================================== */
+/* Modal Input Manual (Tabel Grid) */
 .modal-manual-box {
   border: none;
   border-radius: 18px;
@@ -358,9 +364,7 @@ canvas#overlay {
   flex: 1;
 }
 
-.manual-field {
-  margin-bottom: 12px;
-}
+.manual-field { margin-bottom: 12px; }
 
 .manual-field label {
   display: block;
@@ -412,25 +416,18 @@ canvas#overlay {
   text-align: left;
 }
 
-.manual-table .col-no {
-  width: 34px;
-  text-align: center;
-}
+.manual-table .col-no { width: 34px; text-align: center; }
+.manual-table .col-nama { width: 48%; }
+.manual-table .col-status { width: 42%; }
 
-.manual-table .col-nama {
-  width: 48%;
-}
+.manual-table tbody tr { border-bottom: 1px solid #e5e7eb; }
+.manual-table tbody tr.row-saved { background-color: #f0fdf4; }
 
-.manual-table .col-status {
-  width: 42%;
-}
-
-.manual-table tbody tr {
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.manual-table tbody tr.row-saved {
-  background-color: #f0fdf4;
+/* Baris Non-Muslim abu-abu & terkunci */
+.manual-table tbody tr.row-nonmuslim {
+  background-color: #e5e7eb;
+  color: #6b7280;
+  opacity: 0.78;
 }
 
 .manual-table td {
@@ -468,6 +465,17 @@ canvas#overlay {
   border-radius: 999px;
   background-color: #dcfce7;
   color: #166534;
+}
+
+.badge-nonmuslim {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 7px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 999px;
+  background-color: #d1d5db;
+  color: #374151;
 }
 
 /* Pilihan Radio Status Vertikal */
@@ -534,10 +542,7 @@ canvas#overlay {
   margin-bottom: 6px;
 }
 
-.input-sm {
-  width: 100%;
-  font-size: 0.85rem;
-}
+.input-sm { width: 100%; font-size: 0.85rem; }
 
 .form-inline {
   display: flex;
@@ -563,10 +568,10 @@ canvas#overlay {
 
 .btn-sm {
   flex: 1;
-  padding: 9px 10px;
+  padding: 8px 8px;
   border: none;
   border-radius: 8px;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: #fff;
   cursor: pointer;
@@ -575,6 +580,7 @@ canvas#overlay {
 .btn-green { background-color: #16a34a; }
 .btn-blue { background-color: #0284c7; }
 .btn-red { background-color: #dc2626; }
+.btn-amber { background-color: #d97706; }
 
 .list-area {
   display: flex;
@@ -605,6 +611,4 @@ canvas#overlay {
   color: #475569;
 }
 
-.hidden {
-  display: none !important;
-}
+.hidden { display: none !important; }
