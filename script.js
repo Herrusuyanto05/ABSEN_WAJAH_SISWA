@@ -109,18 +109,19 @@ function speak(text) {
   window.speechSynthesis.speak(utter);
 }
 
-function catatAbsen(siswa) {
+function catatAbsen(siswa, silent = false) {
   const kegiatan = getKegiatanAktif();
   const list = getAbsenHariIni();
   const now = new Date();
   const jam = now.toLocaleTimeString('id-ID', { hour12: false });
 
-  // Cek duplikat untuk kegiatan yang sama hari ini
   const sudahAda = list.find((item) => item.nisn === siswa.nisn && item.kegiatan === kegiatan);
   if (sudahAda) {
-    setStatus(`${siswa.nama} sudah absen ${kegiatan} (${sudahAda.jam})`);
-    speak(`${siswa.nama}, sudah absen.`);
-    return;
+    if (!silent) {
+      setStatus(`${siswa.nama} sudah absen ${kegiatan} (${sudahAda.jam})`);
+      speak(`${siswa.nama}, sudah absen.`);
+    }
+    return false;
   }
 
   const record = {
@@ -137,8 +138,11 @@ function catatAbsen(siswa) {
   saveAbsenHariIni(list);
   updateCounters();
 
-  setStatus(`HADIR: ${siswa.nama} (${siswa.kelas}) - ${kegiatan}`);
-  speak(`Terima kasih ${siswa.nama}, hadir.`);
+  if (!silent) {
+    setStatus(`HADIR: ${siswa.nama} (${siswa.kelas}) - ${kegiatan}`);
+    speak(`Terima kasih ${siswa.nama}, hadir.`);
+  }
+  return true;
 }
 
 // =========================================
@@ -173,15 +177,11 @@ async function rebuildFaceMatcher() {
     }
   }
 
-  if (labeled.length > 0) {
-    faceMatcher = new faceapi.FaceMatcher(labeled, 0.55);
-  } else {
-    faceMatcher = null;
-  }
+  faceMatcher = labeled.length > 0 ? new faceapi.FaceMatcher(labeled, 0.55) : null;
 }
 
 // =========================================
-// 5. DAFTAR KAMERA, START & STOP SCANNING
+// 5. KAMERA, START & STOP SCANNING
 // =========================================
 async function loadCameraList() {
   const select = document.getElementById('cameraSelect');
@@ -236,7 +236,7 @@ async function startCamera() {
 
     video.onloadedmetadata = () => {
       video.play();
-      loadCameraList(); // refresh label kamera setelah izin diberikan
+      loadCameraList();
       startScanning();
     };
   } catch (err) {
@@ -310,14 +310,13 @@ function startScanning() {
   }, 500);
 }
 
-// Scan langsung dari file gambar (Scan an Image File)
 async function scanFromFile(file) {
   if (!modelLoaded) {
     alert('Model AI belum siap, tunggu sebentar.');
     return;
   }
   if (!faceMatcher) {
-    alert('Belum ada wajah siswa yang terdaftar di menu INPUT MANUAL.');
+    alert('Belum ada wajah siswa yang terdaftar di menu DATA.');
     return;
   }
 
@@ -350,29 +349,83 @@ async function scanFromFile(file) {
 }
 
 // =========================================
-// 6. COUNTER & RENDER MODAL
+// 6. COUNTER & RENDER SEMUA MODAL
 // =========================================
 async function updateCounters() {
   const siswaList = await getAllSiswa();
   const absenList = getAbsenHariIni();
   const kegiatan = getKegiatanAktif();
 
-  const absenKegiatanIni = absenList.filter((a) => a.kegiatan === kegiatan);
-  const nisnSudah = new Set(absenKegiatanIni.map((a) => a.nisn));
+  const nisnSudah = new Set(absenList.filter((a) => a.kegiatan === kegiatan).map((a) => a.nisn));
   const belumCount = siswaList.filter((s) => !nisnSudah.has(s.nisn)).length;
 
   document.getElementById('countBelum').textContent = belumCount;
   document.getElementById('countRekap').textContent = absenList.length;
 }
 
-async function renderSiswa() {
+// --- MODAL 1: TABEL GRID KELAS (INPUT MANUAL) ---
+async function populateKelasDropdown() {
+  const siswaList = await getAllSiswa();
+  const kelasSet = [...new Set(siswaList.map((s) => s.kelas || 'TANPA KELAS'))].sort();
+  const select = document.getElementById('selectKelasGrid');
+  select.innerHTML = '';
+
+  if (kelasSet.length === 0) {
+    select.innerHTML = '<option value="">Belum ada data siswa (isi di menu DATA)</option>';
+    document.getElementById('gridKelasArea').innerHTML = '';
+    return;
+  }
+
+  kelasSet.forEach((k) => {
+    const opt = document.createElement('option');
+    opt.value = k;
+    opt.textContent = k;
+    select.appendChild(opt);
+  });
+
+  renderGridKelas(kelasSet[0]);
+}
+
+async function renderGridKelas(kelas) {
+  const area = document.getElementById('gridKelasArea');
+  area.innerHTML = '';
+  if (!kelas) return;
+
+  const siswaList = (await getAllSiswa())
+    .filter((s) => (s.kelas || 'TANPA KELAS') === kelas)
+    .sort((a, b) => a.nama.localeCompare(b.nama));
+
+  const kegiatan = getKegiatanAktif();
+  const absenList = getAbsenHariIni().filter((a) => a.kegiatan === kegiatan);
+  const mapSudah = {};
+  absenList.forEach((a) => { mapSudah[a.nisn] = a.jam; });
+
+  for (const s of siswaList) {
+    const jamHadir = mapSudah[s.nisn];
+    const isHadir = Boolean(jamHadir);
+
+    const card = document.createElement('label');
+    card.className = `grid-card ${isHadir ? 'hadir' : ''}`;
+    card.innerHTML = `
+      <input type="checkbox" class="grid-check" value="${s.nisn}" ${isHadir ? 'checked disabled' : ''} />
+      <div class="grid-info">
+        <strong title="${s.nama}">${s.nama}</strong>
+        <small>${isHadir ? `HADIR (${jamHadir})` : s.nisn}</small>
+      </div>
+    `;
+    area.appendChild(card);
+  }
+}
+
+// --- MODAL 2: DATA (Master & Daftar Wajah) ---
+async function renderSiswaData() {
   const list = await getAllSiswa();
   list.sort((a, b) => a.nama.localeCompare(b.nama));
-  const container = document.getElementById('listSiswa');
+  const container = document.getElementById('listSiswaData');
   container.innerHTML = '';
 
   if (list.length === 0) {
-    container.innerHTML = '<small style="color:#64748b;">Belum ada data siswa. Import CSV atau tambah manual di atas.</small>';
+    container.innerHTML = '<small style="color:#64748b;">Belum ada data siswa.</small>';
     return;
   }
 
@@ -384,13 +437,12 @@ async function renderSiswa() {
       <div>
         <strong>${s.nama}</strong>
         <small>${s.nisn} • ${s.kelas}</small>
-        <div style="font-size:0.75rem; font-weight:700; color:${hasFace ? '#16a34a' : '#d97706'};">
+        <div style="font-size:0.74rem; font-weight:700; color:${hasFace ? '#16a34a' : '#d97706'};">
           ${hasFace ? '✓ Wajah terdaftar' : 'Belum ada wajah'}
         </div>
       </div>
       <div style="display:flex; gap:4px;">
         <button class="btn-sm btn-green" data-photo="${s.nisn}">${hasFace ? 'Ulang' : 'Daftar'}</button>
-        <button class="btn-sm btn-blue" data-hadir="${s.nisn}">Hadir</button>
         <button class="btn-sm btn-red" data-del="${s.nisn}">×</button>
       </div>
     `;
@@ -404,21 +456,12 @@ async function renderSiswa() {
     });
   });
 
-  container.querySelectorAll('[data-hadir]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const nisn = btn.getAttribute('data-hadir');
-      const all = await getAllSiswa();
-      const siswa = all.find((x) => x.nisn === nisn);
-      if (siswa) catatAbsen(siswa);
-    });
-  });
-
   container.querySelectorAll('[data-del]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const nisn = btn.getAttribute('data-del');
       if (confirm(`Hapus siswa NISN ${nisn}?`)) {
         await deleteSiswa(nisn);
-        await renderSiswa();
+        await renderSiswaData();
         await rebuildFaceMatcher();
         await updateCounters();
       }
@@ -426,6 +469,7 @@ async function renderSiswa() {
   });
 }
 
+// --- MODAL 3: BELUM ABSEN ---
 async function renderBelum() {
   const siswaList = await getAllSiswa();
   const absenList = getAbsenHariIni();
@@ -466,6 +510,7 @@ async function renderBelum() {
   });
 }
 
+// --- MODAL 4: REKAP ---
 function renderRekap() {
   const list = getAbsenHariIni();
   const container = document.getElementById('listRekap');
@@ -490,6 +535,25 @@ function renderRekap() {
   }
 }
 
+function downloadCsvRekap() {
+  const list = getAbsenHariIni();
+  if (list.length === 0) {
+    alert('Belum ada data absen hari ini.');
+    return;
+  }
+  let csv = 'TANGGAL,JAM,NISN,NAMA,KELAS,KEGIATAN,STATUS\n';
+  for (const a of list) {
+    csv += `${a.tanggal},${a.jam},"${a.nisn}","${a.nama}","${a.kelas}","${a.kegiatan}",${a.status}\n`;
+  }
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `ABSEN_WAJAH_${getTodayKey()}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 // =========================================
 // 7. INISIALISASI & EVENT LISTENERS
 // =========================================
@@ -499,17 +563,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   await updateCounters();
   loadModels();
 
-  // Ganti kegiatan → update counter "Belum"
   document.getElementById('selectKegiatan').addEventListener('change', () => {
     updateCounters();
     setStatus(`Pilih kegiatan: ${getKegiatanAktif()}`);
   });
 
-  // Start / Stop Scanning
   document.getElementById('btnStartScan').addEventListener('click', startCamera);
   document.getElementById('btnStopScan').addEventListener('click', stopCamera);
 
-  // Scan an Image File
   document.getElementById('scanFileInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -518,17 +579,56 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Info button
   document.getElementById('btnInfo').addEventListener('click', () => {
-    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n1. Buka INPUT MANUAL untuk import CSV atau tambah siswa & daftar wajah.\n2. Klik Start Scanning untuk absen.\n3. Gunakan Backup JSON di menu Rekap agar data wajah aman.');
+    alert('ABSEN WAJAH SISWA (PWA Lokal)\n\n• Tombol DATA: Import CSV, tambah siswa, daftar wajah, download rekap & backup JSON.\n• Tombol INPUT MANUAL: Absen manual per kelas dalam bentuk Tabel Grid.\n• Klik Start Scanning untuk absen wajah.');
   });
 
-  // Buka Modal
+  // Buka Modal INPUT MANUAL (Grid Kelas)
   document.getElementById('btnOpenManual').addEventListener('click', async () => {
-    await renderSiswa();
+    await populateKelasDropdown();
     document.getElementById('modalManual').classList.remove('hidden');
   });
 
+  document.getElementById('selectKelasGrid').addEventListener('change', (e) => {
+    renderGridKelas(e.target.value);
+  });
+
+  document.getElementById('btnCheckAllGrid').addEventListener('click', () => {
+    document.querySelectorAll('#gridKelasArea .grid-check:not(:disabled)').forEach((cb) => {
+      cb.checked = true;
+    });
+  });
+
+  document.getElementById('btnSaveGrid').addEventListener('click', async () => {
+    const checked = Array.from(document.querySelectorAll('#gridKelasArea .grid-check:checked:not(:disabled)'));
+    if (checked.length === 0) {
+      alert('Pilih minimal satu siswa yang belum hadir.');
+      return;
+    }
+
+    const allSiswa = await getAllSiswa();
+    let count = 0;
+    for (const cb of checked) {
+      const siswa = allSiswa.find((s) => s.nisn === cb.value);
+      if (siswa && catatAbsen(siswa, true)) {
+        count++;
+      }
+    }
+
+    const kelas = document.getElementById('selectKelasGrid').value;
+    await renderGridKelas(kelas);
+    await updateCounters();
+    setStatus(`Input manual selesai: ${count} siswa ditandai HADIR.`);
+    alert(`${count} siswa berhasil ditandai HADIR!`);
+  });
+
+  // Buka Modal DATA
+  document.getElementById('btnData').addEventListener('click', async () => {
+    await renderSiswaData();
+    document.getElementById('modalData').classList.remove('hidden');
+  });
+
+  // Buka Modal Belum & Rekap
   document.getElementById('btnBelum').addEventListener('click', async () => {
     await renderBelum();
     document.getElementById('modalBelum').classList.remove('hidden');
@@ -546,7 +646,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Tambah siswa manual
+  // Tambah siswa manual di menu DATA
   document.getElementById('formAddSiswa').addEventListener('submit', async (e) => {
     e.preventDefault();
     const nisn = document.getElementById('inputNisn').value.trim();
@@ -556,11 +656,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     await saveSiswa({ nisn, nama, kelas, descriptor: null });
     e.target.reset();
-    await renderSiswa();
+    await renderSiswaData();
     await updateCounters();
   });
 
-  // Import CSV
+  // Import CSV di menu DATA
   document.getElementById('csvInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -580,13 +680,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       count++;
     }
 
-    await renderSiswa();
+    await renderSiswaData();
     await updateCounters();
     alert(`Berhasil mengimport ${count} data siswa.`);
     e.target.value = '';
   });
 
-  // Daftar wajah per siswa
+  // Daftar wajah per siswa di menu DATA
   document.getElementById('facePhotoInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file || !targetNisnForPhoto) return;
@@ -612,7 +712,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (siswa) {
         siswa.descriptor = Array.from(detection.descriptor);
         await saveSiswa(siswa);
-        await renderSiswa();
+        await renderSiswaData();
         await rebuildFaceMatcher();
         alert(`Wajah ${siswa.nama} berhasil didaftarkan!`);
       }
@@ -624,25 +724,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Download CSV rekap
-  document.getElementById('btnExportCsv').addEventListener('click', () => {
-    const list = getAbsenHariIni();
-    if (list.length === 0) {
-      alert('Belum ada data absen hari ini.');
-      return;
-    }
-    let csv = 'TANGGAL,JAM,NISN,NAMA,KELAS,KEGIATAN,STATUS\n';
-    for (const a of list) {
-      csv += `${a.tanggal},${a.jam},"${a.nisn}","${a.nama}","${a.kelas}","${a.kegiatan}",${a.status}\n`;
-    }
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `ABSEN_WAJAH_${getTodayKey()}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  });
+  // Download CSV (dari tombol di DATA maupun Rekap)
+  document.getElementById('btnExportCsv').addEventListener('click', downloadCsvRekap);
+  document.getElementById('btnExportCsv2').addEventListener('click', downloadCsvRekap);
 
   // Reset hari ini
   document.getElementById('btnClearAbsen').addEventListener('click', () => {
@@ -677,7 +761,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           await saveSiswa(s);
         }
       }
-      await renderSiswa();
+      await renderSiswaData();
       await rebuildFaceMatcher();
       await updateCounters();
       alert(`Berhasil restore ${list.length} data siswa & wajah.`);
